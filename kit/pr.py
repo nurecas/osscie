@@ -6,12 +6,36 @@
 # Each segment carries the light of the arc it stands for: magnification x emission x arc length / distance^2,
 # which is what a thin glowing filament sends to the eye (its line brightness falls as 1/distance; lensing
 # stretches it along the arc and brightens it across, as surface brightness is conserved).
+import ctypes
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 import lens
 
 TAU = 2 * np.pi
+_K = None
+
+
+def _kernel():
+    """the compiled kernel's draw_segments (flowkernel2.c), or None: then the trails are drawn in numpy, the same
+    but about three times slower at 4K"""
+    global _K
+    if _K is None:
+        _K = False
+        try:
+            import field2
+            path = field2._build_kernel()
+            if path:
+                lib = ctypes.CDLL(path)
+                f = lib.draw_segments
+                Dp = ctypes.POINTER(ctypes.c_double)
+                f.argtypes = [Dp, Dp, Dp, Dp, Dp, ctypes.POINTER(ctypes.c_longlong), ctypes.c_longlong,
+                              ctypes.c_int, ctypes.c_int, Dp]
+                f.restype = None
+                _K = f
+        except Exception:                  # no compiled kernel, or an older one without draw_segments
+            _K = False
+    return _K or None
 
 
 class Cam:
@@ -37,6 +61,7 @@ class Canvas:
         self.cam = cam
         self.layers = {}
         self._pend = {}; self._pn = 0
+        self._acc = {}                     # per layer and colour: the light the compiled kernel has deposited
 
     def use(self, name, blur=0.0):
         """draw into a named layer; each layer is softened by its own blur (px at 2160 rows) before the sum,
@@ -82,6 +107,9 @@ class Canvas:
             acc = np.bincount(np.concatenate(idxs), weights=np.concatenate(wms), minlength=W * H).astype(np.float32)
             img += acc[:, None] * np.asarray(col, np.float32)[None, :]
         self._pend = {}; self._pn = 0
+        for img, col, acc in self._acc.values():
+            img += acc.astype(np.float32)[:, None] * col[None, :]
+        self._acc = {}
 
     def segments(self, sx, sy, w, valid, col, closed=True, jump=80.0, step=0.7):
         """curves (K,S) of screen points; draw each segment as points every `step` px carrying its light.
@@ -100,6 +128,19 @@ class Canvas:
         ww = 0.5 * (a_w[ok] + w2[ok]) * fl * fl * (3 - 2 * fl)   # a segment near it does not flicker on and off
         n = np.clip(np.ceil(L[ok] / step).astype(np.int64), 1, 400)
         col = np.asarray(col, float)
+        K = _kernel()
+        if K is not None and col.ndim == 1:
+            if len(n):                     # one colour: walked and deposited in C, into this colour's sum
+                key = (id(self.img), tuple(np.round(col, 6)))
+                g = self._acc.get(key)
+                if g is None:
+                    g = self._acc[key] = [self.img, np.asarray(col, np.float32), np.zeros(self.cam.W * self.cam.H, np.float64)]
+                arr = [np.ascontiguousarray(a, np.float64) for a in (a0x, a0y, a1x, a1y, ww)]
+                nn = np.ascontiguousarray(n, np.int64)
+                Dp = ctypes.POINTER(ctypes.c_double)
+                K(*[a.ctypes.data_as(Dp) for a in arr], nn.ctypes.data_as(ctypes.POINTER(ctypes.c_longlong)),
+                  len(nn), self.cam.W, self.cam.H, g[2].ctypes.data_as(Dp))
+            return
         if col.ndim == 2:
             ck = col[np.nonzero(ok)[0]]
         elif col.ndim == 3:

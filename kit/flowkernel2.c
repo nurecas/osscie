@@ -183,3 +183,33 @@ static void run(Params *P, void (*f)(void *, size_t)) {
 }
 EXPORT void velocity(Params *P) { run(P, chunk); }
 EXPORT void owners(Params *P) { run(P, chunkOwner); }
+
+// Trails drawn (pr.Canvas.segments and splat in one pass, for one colour): along each segment s, n[s] points at
+// (k + 0.5) / n[s] of the way, each carrying ww[s] / n[s], deposited bilinearly into acc (H rows of W, summed in double).
+// The same arithmetic as the numpy version, without its temporary arrays and its passes over the whole image.
+EXPORT void draw_segments(const double *a0x, const double *a0y, const double *a1x, const double *a1y,
+                          const double *ww, const long long *n, long long nseg, int W, int H, double *acc) {
+    for (long long s = 0; s < nseg; s++) {
+        const long long ns = n[s];
+        const double pw = ww[s] / (double)ns;
+        if (!(pw > 0)) continue;
+        const double dx = a1x[s] - a0x[s], dy = a1y[s] - a0y[s];
+        const float w = (float)pw;
+        for (long long k = 0; k < ns; k++) {
+            const double frac = ((double)k + 0.5) / (double)ns;
+            const double x = a0x[s] + dx * frac - 0.5, y = a0y[s] + dy * frac - 0.5;
+            if (!(x > -1.0 && x < (double)W && y > -1.0 && y < (double)H)) continue;
+            const long long i0 = (long long)floor(x), j0 = (long long)floor(y);
+            const float fx = (float)(x - (double)i0), fy = (float)(y - (double)j0);
+            const float gx = 1.0f - fx, gy = 1.0f - fy;
+            if (j0 >= 0) {
+                if (i0 >= 0) acc[j0 * W + i0] += (double)(w * (gx * gy));
+                if (i0 + 1 < W) acc[j0 * W + i0 + 1] += (double)(w * (fx * gy));
+            }
+            if (j0 + 1 < H) {
+                if (i0 >= 0) acc[(j0 + 1) * W + i0] += (double)(w * (gx * fy));
+                if (i0 + 1 < W) acc[(j0 + 1) * W + i0 + 1] += (double)(w * (fx * fy));
+            }
+        }
+    }
+}

@@ -45,12 +45,18 @@ def _build_kernel():
         tries.append(['cc', '-O3', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', lib, src, '-lm'])
         tries.append(['gcc', '-O3', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', lib, src, '-lm'])
         tries.append(['cc', '-O3', '-ffast-math', '-shared', '-fPIC', '-o', lib, src, '-lm'])
+    new = lib + '.new' + ext                # built beside it, then swapped in: a running render keeps the old one
     for cmd in tries:
         if shutil.which(cmd[0]) is None:
             continue
+        cmd = [new if c == lib else ('/Fe:' + new if c == '/Fe:' + lib else c) for c in cmd]
         try:
             subprocess.run(cmd, check=True, capture_output=True, cwd=HERE)
-            if os.path.exists(lib):
+            if os.path.exists(new):
+                try:
+                    os.replace(new, lib)
+                except OSError:                 # Windows: the old one is in use; use the new one under its own name
+                    return new
                 return lib
         except subprocess.CalledProcessError:
             pass
