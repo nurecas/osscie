@@ -1,6 +1,6 @@
 # 4K double-speed render: progress
 
-- Updated: 2026-11-10 19:13 UTC
-- Frames done: 185 of 1785 (10.4 %)
-- Segments backed up: 6 of 60 (one second of the double-speed video each)
-- Renderer: `frames 185/1785 done, 1600 left | 188 s per frame per renderer, 59.4 s per frame overall | elapsed 2:41:38 | time left ~26:24:08  (flow at frame 375)`
+- Updated: 2026-11-10 19:43 UTC
+- Frames done: 213 of 1785 (11.9 %)
+- Segments backed up: 7 of 60 (one second of the double-speed video each)
+- Renderer: `frames 213/1785 done, 1572 left | 195 s per frame per renderer, 64.8 s per frame overall | elapsed 3:12:24 | time left ~28:18:54`
