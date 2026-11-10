@@ -44,6 +44,9 @@ The direction, 117 s, a loop:
 import os, sys, time, argparse, json, math, shutil, subprocess, glob
 for _v in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS', 'NUMEXPR_NUM_THREADS'):
     os.environ.setdefault(_v, '1')        # the renderers run one per core; keep their numpy single-threaded
+# The flow's threads (OpenMP, in the compiled kernel) share the cores with the renderers. Waiting for each other they
+# would spin, taking the renderers' time (with three renderers on four cores the flow used 1.5 cores, needing 0.6).
+os.environ.setdefault('OMP_WAIT_POLICY', 'PASSIVE')
 import multiprocessing as mp
 from multiprocessing import shared_memory
 import numpy as np
