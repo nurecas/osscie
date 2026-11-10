@@ -46,9 +46,14 @@ def main():
     if len(ri) >= 9 and n < N:
         w = weights()
         rate = w[ri[3:]].sum() / max(rt[-1] - rt[2], 1.0)    # weight per second
-        left = (w.sum() - w[done].sum()) / rate + 900        # + about 15 minutes to make the video at the end
-        end = datetime.datetime.fromtimestamp(now + left, IST)
-        line += f' | about {int(left // 3600)} h {int(left % 3600 // 60):02d} min left, done around {end:%a %d %b, %H:%M} IST'
+        heavy = (w.sum() - w[done].sum()) / rate + 900        # + about 15 minutes to make the video at the end
+        pace = (rt[-1] - rt[2]) / (len(ri) - 3)               # seconds per frame lately
+        steady = (N - n) * pace + 900
+        lo, hi = sorted((steady, heavy))
+        e1, e2 = (datetime.datetime.fromtimestamp(now + x, IST) for x in (lo, hi))
+        hm = lambda s: f'{int(s // 3600)} h {int(s % 3600 // 60):02d}'
+        line += (f' | {pace:.0f} s per frame lately | {hm(steady)} left at this pace, {hm(heavy)} if the later shots are as '
+                 f'heavy as in the quick look: done between {e1:%a %d %b %H:%M} and {e2:%a %d %b %H:%M} IST')
     elif n < N:
         line += ' | time left: estimating (after the first rounds)'
     for name, pidf in (('render', 'render_x2.pid'), ('backup', 'backup.pid')):
