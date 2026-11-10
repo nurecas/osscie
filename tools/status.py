@@ -35,19 +35,21 @@ def main():
     now = time.time()
     hour = sum(1 for f, d in zip(files, done) if d and now - os.path.getmtime(f) < 3600)
     line = f'{n} of {N} frames ({100 * n / N:.1f} %), {hour} in the last hour'
-    if 9 <= n < N:
-        # the rate from the frames finished since the first round (the warm-up and each renderer's first frame,
-        # which builds its lensing tables, would make it look far slower than it is)
+    idx = np.nonzero(done)[0]
+    mt = np.array([os.path.getmtime(files[r]) for r in idx])
+    order = np.argsort(mt); idx, mt = idx[order], mt[order]
+    # the rate from the latest unbroken run of finished frames (after any restart: a gap over 20 minutes), leaving
+    # out its first round (the warm-up, and each renderer's first frame building its lensing tables, look slow)
+    gaps = np.nonzero(np.diff(mt) > 1200)[0]
+    run = slice(gaps[-1] + 1 if len(gaps) else 0, None)
+    ri, rt = idx[run][-40:], mt[run][-40:]
+    if len(ri) >= 9 and n < N:
         w = weights()
-        idx = np.nonzero(done)[0]
-        mt = np.array([os.path.getmtime(files[r]) for r in idx])
-        order = np.argsort(mt); idx, mt = idx[order], mt[order]
-        t0 = mt[2]                                           # the first round (three renderers) done
-        rate = w[idx[3:]].sum() / max(now - t0, 1.0)         # weight per second
+        rate = w[ri[3:]].sum() / max(rt[-1] - rt[2], 1.0)    # weight per second
         left = (w.sum() - w[done].sum()) / rate + 900        # + about 15 minutes to make the video at the end
         end = datetime.datetime.fromtimestamp(now + left, IST)
         line += f' | about {int(left // 3600)} h {int(left % 3600 // 60):02d} min left, done around {end:%a %d %b, %H:%M} IST'
-    elif n < 9:
+    elif n < N:
         line += ' | time left: estimating (after the first rounds)'
     for name, pidf in (('render', 'render_x2.pid'), ('backup', 'backup.pid')):
         try:
