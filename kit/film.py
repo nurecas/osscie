@@ -195,14 +195,17 @@ class Direction:
             return eye, np.zeros(3), up, 36.0, 1.0, 0.0, None
         if t < 56:                                                     # half a turn round it
             s = ramp(t, 38, 56, 3.0)
-            eye, up = orbit(lerp(-60, 120, s), 18 + 6 * math.sin(math.pi * clamp01((t - 38) / 18)), 2.9)
+            eye, up = orbit(lerp(-60, 120, s), 18 + 6 * math.sin(math.pi * ease((t - 38) / 18)), 2.9)   # eased: no kink at 38 or 56 s
             return eye, np.zeros(3), up, 36.0, 1.0, 0.0, None
         if t < 66:                                                     # into one whirlpool
             eye, target, up, vfov = self.dive(t, tf_)
             return eye, target, up, vfov, 1.0, wf, None
         if t < 72:                                                     # through its eye, into the torus
             s = ease((t - 66) / 6)
-            e0, tg0, up0, fv0 = self.dive(66.0, tf_ - (t - 66.0))
+            # the dive's pose is still moving at 66 s (pushing in, following the whirlpool as it rolls): carry it on and
+            # ease it to rest over 2 s, so that the move through the eye does not start with a jolt
+            u = clamp01((t - 66.0) / 2.0); g = 2.0 * (u - u ** 3 + 0.5 * u ** 4)
+            e0, tg0, up0, fv0 = self.dive(66.0 + g, tf_ - (t - 66.0) + g)
             p1, p2 = self.pass_pt, self.q_in
             pc = 2 * p1 - 0.5 * (e0 + p2)                              # the path passes p1 halfway
             eye = (1 - s) ** 2 * e0 + 2 * s * (1 - s) * pc + s * s * p2
@@ -219,13 +222,13 @@ class Direction:
             s = ease((t - 82) / 6)
             eye = lerp(self.q_b, self.q_t, s)
             target = lerp(np.zeros(3), self.q_t - self.uh, ease((t - 83) / 5))
-            return eye, target, Z, lerp(55.0, 60.0, s), 1.0, wf, 1.2
+            return eye, target, Z, lerp(55.0, 60.0, s), 1.0, wf, lerp(1.2, 1.0, ease((t - 86) / 4))   # the cue eased, 86-90 s
         if t < 100:                                                    # slowly up: the neck, the vault, its crown
             p = math.radians(90) * ease((t - 88) / 10)
             eye = lerp(self.q_t, self.q_u, ease((t - 88) / 12))
             f = math.cos(p) * (-self.uh) + math.sin(p) * Z
             up = rotate(math.sin(p) * self.uh + math.cos(p) * Z, f, self.roll(t))
-            return eye, eye + f, up, lerp(60.0, self.fov_up, ease((t - 88) / 12)), 1.0, wf, 1.0
+            return eye, eye + f, up, lerp(60.0, self.fov_up, ease((t - 88) / 12)), 1.0, wf, lerp(1.2, 1.0, ease((t - 86) / 4))
         if t < 104:                                                    # up into the black hole
             x = clamp01((t - 100) / 4)
             eye = lerp(self.q_u[2], -0.24, x * x) * Z

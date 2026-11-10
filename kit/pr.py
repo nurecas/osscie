@@ -96,7 +96,8 @@ class Canvas:
         L = np.hypot(sx2 - a_x, sy2 - a_y)
         ok = a_v & v2 & np.isfinite(L) & (L < jump)
         a0x, a0y, a1x, a1y = a_x[ok], a_y[ok], sx2[ok], sy2[ok]
-        ww = 0.5 * (a_w[ok] + w2[ok])
+        fl = np.clip((jump - L[ok]) / (0.25 * jump), 0, 1)       # fade out over the last quarter before the cut, so that
+        ww = 0.5 * (a_w[ok] + w2[ok]) * fl * fl * (3 - 2 * fl)   # a segment near it does not flicker on and off
         n = np.clip(np.ceil(L[ok] / step).astype(np.int64), 1, 400)
         col = np.asarray(col, float)
         if col.ndim == 2:

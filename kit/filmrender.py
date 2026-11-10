@@ -26,19 +26,61 @@ def rot_between(a, b):
 
 
 class Tables:
-    """sweep tables by observer distance (in each hole's own masses), reused while the distance changes little."""
+    """sweep tables by observer distance (in each hole's own masses), reused while the distance changes little.
+    A table is exact only at its own distance, and the images move when one table gives way to the next: by tens of
+    pixels at 4K for a whirlpool near the camera, by hundreds for the central hole with the camera in its throat. So
+    the central hole gets a table for its exact distance every frame, and a hole nearer than BLEND masses gets the
+    two tables either side of its distance (pair), its images blended from both, so that they move smoothly."""
+    STEPS = 6                              # tables per factor e of distance (18 % apart)
+    BLEND = float(np.exp(39 / 6))          # 665 masses, on a table: farther, a step moves the images a pixel or less
+
     def __init__(self):
         self.t = {}
+        self.central = None
 
-    def __call__(self, ro, central=False):
-        if not central and ro > 400:
-            ro = 3000.0                    # small holes far away: the sweep hardly depends on the distance
-        key = round(float(np.log(ro)) * (40 if central else 6))
-        if key not in self.t:
+    def node(self, k):
+        if k not in self.t:
             if len(self.t) > 40:
                 self.t.pop(next(iter(self.t)))
-            self.t[key] = lens.Table(float(np.exp(key / (40 if central else 6))))
-        return self.t[key]
+            self.t[k] = lens.Table(float(np.exp(k / self.STEPS)))
+        return self.t[k]
+
+    def exact(self, ro):
+        """the table for exactly this distance (the central hole: one each frame)"""
+        if self.central is None or self.central[0] != ro:
+            self.central = (ro, lens.Table(float(ro)))
+        return self.central[1]
+
+    def pair(self, ro):
+        """(table below, table above or None, weight of the one above) for a hole's distance ro"""
+        x = float(np.log(min(ro, 3000.0))) * self.STEPS
+        if ro >= self.BLEND:                   # (at BLEND the blend is wholly the table there: no step)
+            return self.node(int(round(x))), None, 0.0
+        k = int(np.floor(x))
+        return self.node(k), self.node(k + 1), x - k
+
+    def __call__(self, ro, central=False):
+        if central:
+            return self.exact(ro)
+        a, b, w = self.pair(ro)
+        return a if b is None or w < 0.5 else b
+
+
+def images_blend(P, hole, mass, eye, tabs, orders, mu_max):
+    """lens.images through a pair of tables (Tables.pair), blended by the weight: the images move smoothly as the
+    distance changes. Where only one of the two has an image, it is faded by its weight."""
+    a, b, w = tabs
+    if b is None or w <= 0.0:
+        return lens.images(P, hole, mass, eye, a, orders=orders, mu_max=mu_max)
+    A = lens.images(P, hole, mass, eye, a, orders=orders, mu_max=mu_max)
+    B = lens.images(P, hole, mass, eye, b, orders=orders, mu_max=mu_max)
+    out = []
+    for (da, ma, va), (db, mb, vb) in zip(A, B):
+        d = np.where((va & vb)[:, None], (1 - w) * da + w * db, np.where(va[:, None], da, db))
+        d = d / np.maximum(np.linalg.norm(d, axis=1), 1e-12)[:, None]
+        mu = np.where(va, (1 - w) * ma, 0.0) + np.where(vb, w * mb, 0.0)
+        out.append((d, mu, va | vb))
+    return out
 
 
 def carries(eye, centres, mass, parent, tables, mu_cap=3.0):
@@ -52,7 +94,8 @@ def carries(eye, centres, mass, parent, tables, mu_cap=3.0):
         a = parent[h]
         d0 = centres[h] - eye; d0 /= np.linalg.norm(d0)
         ro = np.linalg.norm(eye - centres[a]) / mass[a]
-        (d1, m1, v1), = lens.images(centres[h][None], centres[a], mass[a], eye, tables(ro, a == 0), orders=(0,))
+        tabs = (tables.exact(ro), None, 0.0) if a == 0 else tables.pair(ro)
+        (d1, m1, v1), = images_blend(centres[h][None], centres[a], mass[a], eye, tabs, (0,), 60.0)
         if not v1[0]:
             ok[h] = False
             if a != 0: okp[h] = False
@@ -71,12 +114,16 @@ def render_frame(cam, pops, holes, tables, exposure=('auto', 98, 0.69), trail_ta
     """pops: list of (trails (N,K,3) float32 with NaN gaps, chirality (N,), owner hole (N,), weight).
     holes: (centres, masses, parents). cue: the distance the depth cue is measured against (default: to the target).
     near_clip: points nearer than these (world units) fade out. exact: bend direct images by the central hole point
-    by point (default: when the camera is within 60 of its masses). Returns the 8-bit image and the exposure used."""
+    by point (default: with the camera within 52 of its masses, carried rigidly beyond 68, and crossfaded between,
+    so that the change does not show). Returns the 8-bit image and the exposure used."""
     centres, mass, parent = holes
     R, mu_c, ok_c, Rp, mu_p, ok_p = carries(cam.eye, centres, mass, parent, tables)
     ro0 = np.linalg.norm(cam.eye - centres[0]) / mass[0]
-    main = tables(ro0, True)
-    exact = (ro0 < 60) if exact is None else exact
+    main = tables.exact(ro0)
+    if exact is None:                      # wr: the share of the rigidly carried direct images
+        x = float(np.clip((ro0 - 52.0) / 16.0, 0, 1)); wr = x * x * (3 - 2 * x)
+    else:
+        wr = 0.0 if exact else 1.0
     cv = pr.Canvas(cam)
     cv.use('flow', blur)
     Dc = cam.dist if cue is None else cue
@@ -87,10 +134,10 @@ def render_frame(cam, pops, holes, tables, exposure=('auto', 98, 0.69), trail_ta
         valid_pt = np.isfinite(flat).all(1)
         flat = np.where(valid_pt[:, None], flat, 50.0)
         if hole == 0:
-            tab = main
+            ims = lens.images(flat, centres[0], mass[0], cam.eye, main, orders=orders, mu_max=40.0)
         else:
-            tab = tables(np.linalg.norm(cam.eye - centres[hole]) / mass[hole])
-        ims = lens.images(flat, centres[hole], mass[hole], cam.eye, tab, orders=orders, mu_max=40.0)
+            ims = images_blend(flat, centres[hole], mass[hole], cam.eye,
+                               tables.pair(np.linalg.norm(cam.eye - centres[hole]) / mass[hole]), orders, 40.0)
         for (d, mu, v) in ims:
             if carry is not None:
                 d = d @ carry.T
@@ -147,26 +194,29 @@ def render_frame(cam, pops, holes, tables, exposure=('auto', 98, 0.69), trail_ta
                 vP, vW, vV, vC = [], [], [], []
                 for h, i0, i1 in zip(hs, bounds[:-1], bounds[1:]):
                     sel = order[i0:i1]
-                    if not exact:
+                    if wr >= 1.0:
                         if ok_c[h]:
                             draw(P[sel], I[sel], D2[sel], ch[sel], int(h), (0, 1, 2), carry=R[h], mu_extra=mu_c[h])
                         continue
                     # near the centre: the far-side images round each small hole are tiny, carried rigidly; the
-                    # direct image is bent by its own holes, then by the central hole point by point
+                    # direct image is bent by its own holes, then by the central hole point by point (in the
+                    # crossfade, also carried rigidly, the two weighted wr and 1 - wr)
                     if ok_c[h]:
                         draw(P[sel], I[sel], D2[sel], ch[sel], int(h), (1, 2), carry=R[h], mu_extra=mu_c[h])
+                        if wr > 0.0:
+                            draw(P[sel], I[sel] * wr, D2[sel], ch[sel], int(h), (0,), carry=R[h], mu_extra=mu_c[h])
                     if not ok_p[h]:
                         continue
                     Ps = P[sel]; k_, kk_ = Ps.shape[:2]
                     flat = Ps.reshape(-1, 3)
                     vpt = np.isfinite(flat).all(1)
                     flat = np.where(vpt[:, None], flat, 50.0)
-                    tab = tables(np.linalg.norm(cam.eye - centres[h]) / mass[h])
-                    (d, mu, v), = lens.images(flat, centres[h], mass[h], cam.eye, tab, orders=(0,), mu_max=40.0)
+                    (d, mu, v), = images_blend(flat, centres[h], mass[h], cam.eye,
+                                               tables.pair(np.linalg.norm(cam.eye - centres[h]) / mass[h]), (0,), 40.0)
                     d = d @ Rp[h].T
                     dist = np.sqrt(D2[sel]).reshape(-1)
                     vP.append((cam.eye + d * dist[:, None]).reshape(k_, kk_, 3))
-                    vW.append((mu * mu_p[h] * I[sel].reshape(-1) / D2[sel].reshape(-1)).reshape(k_, kk_))
+                    vW.append((mu * mu_p[h] * (1.0 - wr) * I[sel].reshape(-1) / D2[sel].reshape(-1)).reshape(k_, kk_))
                     vV.append((v & vpt).reshape(k_, kk_)); vC.append(ch[sel])
                 if vP:
                     draw_central0(np.concatenate(vP), np.concatenate(vW), np.concatenate(vV), np.concatenate(vC))
