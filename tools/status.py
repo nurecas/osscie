@@ -33,15 +33,22 @@ def main():
     done = np.array([os.path.exists(f) for f in files])
     n = int(done.sum())
     now = time.time()
-    start = os.path.getmtime(f'{OUT}/render_x2.pid')
     hour = sum(1 for f, d in zip(files, done) if d and now - os.path.getmtime(f) < 3600)
     line = f'{n} of {N} frames ({100 * n / N:.1f} %), {hour} in the last hour'
-    if 0 < n < N:
+    if 9 <= n < N:
+        # the rate from the frames finished since the first round (the warm-up and each renderer's first frame,
+        # which builds its lensing tables, would make it look far slower than it is)
         w = weights()
-        frac = w[done].sum() / w.sum()
-        left = (now - start) * (1 - frac) / frac + 900          # + about 15 minutes to make the video at the end
+        idx = np.nonzero(done)[0]
+        mt = np.array([os.path.getmtime(files[r]) for r in idx])
+        order = np.argsort(mt); idx, mt = idx[order], mt[order]
+        t0 = mt[2]                                           # the first round (three renderers) done
+        rate = w[idx[3:]].sum() / max(now - t0, 1.0)         # weight per second
+        left = (w.sum() - w[done].sum()) / rate + 900        # + about 15 minutes to make the video at the end
         end = datetime.datetime.fromtimestamp(now + left, IST)
         line += f' | about {int(left // 3600)} h {int(left % 3600 // 60):02d} min left, done around {end:%a %d %b, %H:%M} IST'
+    elif n < 9:
+        line += ' | time left: estimating (after the first rounds)'
     for name, pidf in (('render', 'render_x2.pid'), ('backup', 'backup.pid')):
         try:
             os.kill(int(open(f'{OUT}/{pidf}').read()), 0)
