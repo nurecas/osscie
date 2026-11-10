@@ -24,9 +24,10 @@ the 640×360 quick look, then fixed in `kit/`:
 - **The depth cue, 88 s.** It stepped from 1.2 to 1.0 in one frame; now eased over 86–90 s.
 - **The central black hole's bending.** Its table was for distances 2.5 % apart; with the camera in its throat the
   images jumped by up to hundreds of pixels at each step (seen at 86.8 and 89.2 s). Now an exact table every frame.
-- **The whirlpools' and eddies' bending.** Tables 18 % apart made nearby eddies twitch by 2–34 px at each step. Within
-  665 masses of the camera the two nearest tables are now blended, so the images move smoothly (and the old jump at
-  400 masses is gone).
+- **The whirlpools' and eddies' bending.** Tables 18 % apart made nearby eddies twitch by up to tens of px at each
+  step. Within 290 masses of the camera their direct images now blend the two nearest tables, so they move smoothly;
+  farther out a step moves them under 1.4 px at 4K (99 % of points), and the images round the far side under 0.3 px
+  at any distance, so those keep the nearest table. (The old jump at 400 masses, to one far table, is gone.)
 - **The switch to exact bending near the centre** (60 masses) is now a crossfade between 52 and 68.
 - **Trails** near the length at which they are cut (streaks at the lens) now fade out instead of vanishing.
 

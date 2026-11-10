@@ -32,7 +32,10 @@ class Tables:
     the central hole gets a table for its exact distance every frame, and a hole nearer than BLEND masses gets the
     two tables either side of its distance (pair), its images blended from both, so that they move smoothly."""
     STEPS = 6                              # tables per factor e of distance (18 % apart)
-    BLEND = float(np.exp(39 / 6))          # 665 masses, on a table: farther, a step moves the images a pixel or less
+    # 290 masses, on a table. Measured at 4K, a step between tables moves a direct image by (median, 99 % of points):
+    # 1.8 and 4.7 px at 100-200 masses, 0.8 and 2.1 px at 200-300, 0.5 and 1.4 px at 300-400, less farther out; the
+    # images round the far side by under 0.3 px at any distance. So only direct images nearer than this are blended.
+    BLEND = float(np.exp(34 / 6))
 
     def __init__(self):
         self.t = {}
@@ -136,8 +139,15 @@ def render_frame(cam, pops, holes, tables, exposure=('auto', 98, 0.69), trail_ta
         if hole == 0:
             ims = lens.images(flat, centres[0], mass[0], cam.eye, main, orders=orders, mu_max=40.0)
         else:
-            ims = images_blend(flat, centres[hole], mass[hole], cam.eye,
-                               tables.pair(np.linalg.norm(cam.eye - centres[hole]) / mass[hole]), orders, 40.0)
+            ro_h = np.linalg.norm(cam.eye - centres[hole]) / mass[hole]
+            tabs = tables.pair(ro_h)
+            if tabs[1] is None or 0 not in orders:
+                ims = lens.images(flat, centres[hole], mass[hole], cam.eye, tables(ro_h), orders=orders, mu_max=40.0)
+            else:                          # the direct image blended; round the far side, the nearest table will do
+                rest = tuple(o for o in orders if o != 0)
+                ims = images_blend(flat, centres[hole], mass[hole], cam.eye, tabs, (0,), 40.0)
+                if rest:
+                    ims = ims + lens.images(flat, centres[hole], mass[hole], cam.eye, tables(ro_h), orders=rest, mu_max=40.0)
         for (d, mu, v) in ims:
             if carry is not None:
                 d = d @ carry.T
