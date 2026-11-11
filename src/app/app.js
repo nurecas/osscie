@@ -167,6 +167,7 @@ export class App {
     const s = this.store.get();
     if (s.mode === '3d') { if (this.three) this.three.draw(frame, dt); } else this.scope.draw(frame, dt, now / 1000);
     if (this.thumbWaiters.length) this.takeThumbs();
+    if (frame.meas) this.lastMeas = frame.meas;
     this.ui.onFrame(frame);
     this.session.onFrame(frame);
     this.ui.top.setSession(this.session.elapsed, this.session.rec && this.session.rec.on);
