@@ -72,7 +72,7 @@ export function specAt(spec, path) {
   return s;
 }
 
-export const WAVES = ['sine', 'square', 'triangle', 'saw', 'pulse', 'noise', 'am', 'fm', 'chirp', 'ringing', 'glitch', 'heart', 'off'];
+export const WAVES = ['sine', 'square', 'triangle', 'saw', 'pulse', 'noise', 'am', 'fm', 'chirp', 'ringing', 'glitch', 'heart', 'art', 'off'];
 export const DEMO_PRESETS = ['showcase', 'lissajous', 'glitch', 'am', 'pulses', 'noisy', 'art', 'custom'];
 export const MEAS_KEYS = ['vpp', 'vmax', 'vmin', 'mean', 'rms', 'acrms', 'amp', 'freq', 'period', 'duty', 'rise', 'fall'];
 export const HANTEK_RATES = [1e5, 2e5, 5e5, 1e6, 2e6, 4e6, 8e6, 12e6, 16e6, 24e6, 30e6, 48e6];
@@ -133,7 +133,7 @@ export const SETTINGS = obj({
   fft: obj({
     size: oneOf(8192, [1024, 2048, 4096, 8192, 16384, 32768, 65536]),
     window: oneOf('hann', ['hann', 'blackman', 'flattop', 'rect']), avg: num(4, 1, 64, true),
-    logf: bool(true), top: num(10, -200, 60), range: num(120, 20, 200), peaks: bool(true),
+    logf: bool(true), top: num(10, -200, 60), range: num(120, 20, 200), peaks: bool(true), fmax: num(0, 0, 1e9),
   }),
   three: obj({ view: oneOf('history', ['history', 'spectrum', 'tunnel']), depth: num(48, 8, 160, true), particles: bool(true), spin: bool(true) }),
   meas: obj({ items: list(12, oneOf('vpp', MEAS_KEYS), ['vpp', 'freq', 'rms']), phase: bool(true) }),

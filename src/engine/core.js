@@ -325,9 +325,11 @@ export class Core {
       let out;
       if (winS < cols) {
         kind = 'interp';
-        const count = cols + 1;
+        // about 12 points per real sample is plenty for a smooth reconstruction
+        const segs = Math.min(cols, Math.max(64, Math.ceil(winS * 12)));
+        const count = segs + 1;
         out = new Float32Array(count * 2);
-        const step = winS / cols;
+        const step = winS / segs;
         const at = this.cfg.interp === 'linear' ? linearAt : lanczosAt;
         for (let i = 0; i < count; i++) {
           const pos = startPos + i * step;
