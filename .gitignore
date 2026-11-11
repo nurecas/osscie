@@ -1,0 +1,2 @@
+# in-progress segment encodes; tools/backup.py renames them to seg_NNN.mp4 when done
+*.part.mp4
