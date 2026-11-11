@@ -1,0 +1,18 @@
+# Firmware for DIY scope probes
+
+Sketches that stream the [Spanda protocol](../docs/PROTOCOL.md):
+
+| Folder | Board | Link | Rate |
+|---|---|---|---|
+| `arduino-uno` | Arduino Uno or Nano | USB serial at 1 000 000 baud | 2 × 9.6 kS/s, 10-bit |
+| `pico` | Raspberry Pi Pico or Pico 2 (Arduino-Pico core) | native USB serial | 2 × 100 kS/s, 12-bit |
+| `esp32-ble` | ESP32 (Arduino-ESP32 3.x) | Bluetooth LE, Nordic UART | 2 × 2 kS/s, 12-bit |
+
+Open the sketch in the Arduino IDE, pick the board and upload. In Spanda choose **USB serial** (or **Bluetooth**)
+and select the board.
+
+These sketches follow the documented protocol, but they have not been run on hardware in this repository's
+tests (the browser side is tested with simulated devices). Treat them as starting points.
+
+**Safety:** ADC pins take 0 to 3.3 V (Pico, ESP32) or 0 to 5 V (Uno). Put a divider, clamp diodes and a series
+resistor in front of anything else. Never connect a microcontroller to mains.
