@@ -10,6 +10,7 @@ opening, so the last sample flows on into the first. Four sound-design accents l
 times measured from the quick look (purnam12_quicklook_2x.mp4). Each mix is normalised to -14 LUFS, true peak <= -1 dBTP.
 
   python3 tools/soundtrack.py              # soundtrack/purnam12_x2_soundtrack.{wav,m4a} and ..._music_only.{wav,m4a}
+  python3 tools/soundtrack.py --take C     # soundtrack/purnam12_x2_take_C_loop.{wav,m4a}: take C alone, looped
   python3 tools/soundtrack.py --preview    # also the quick look with each mix, in soundtrack/preview/
 """
 import argparse, os, re, subprocess
@@ -59,17 +60,27 @@ def ramp(n):
     return 0.5 - 0.5 * np.cos(np.pi * (np.arange(n) + 0.5) / n)
 
 
-def music():
-    a = decode(os.path.join(SRC, 'take_B.mp3'))
-    assert len(a) >= N + L, 'the score is shorter than the film plus the crossfade'
+def music(name='take_B.mp3', start=0.0, fade=FADE, ride=RIDE):
+    """58.5 s of a take from `start`, its following `fade` seconds crossfaded into its opening"""
+    a = decode(os.path.join(SRC, name))[int(round(start * SR)):]
+    k = int(round(fade * SR))
+    assert len(a) >= N + k, 'the take is shorter than the film plus the crossfade'
     out = a[:N].copy()
-    x = (np.arange(L) + 0.5) / L                          # equal power: the two are different, uncorrelated sounds
-    out[:L] = a[:L] * np.sin(0.5 * np.pi * x)[:, None] + a[N:N + L] * np.cos(0.5 * np.pi * x)[:, None]
+    x = (np.arange(k) + 0.5) / k                          # equal power: the two are different, uncorrelated sounds
+    out[:k] = a[:k] * np.sin(0.5 * np.pi * x)[:, None] + a[N:N + k] * np.cos(0.5 * np.pi * x)[:, None]
+    if not ride:
+        return out
     t = np.arange(N) / SR; db = np.zeros(N)
-    for (t0, g0), (t1, g1) in zip(RIDE, RIDE[1:]):
+    for (t0, g0), (t1, g1) in zip(ride, ride[1:]):
         i = (t >= t0) & (t < t1)
         db[i] = g0 + (g1 - g0) * (0.5 - 0.5 * np.cos(np.pi * (t[i] - t0) / (t1 - t0)))
     return out * (10 ** (db / 20))[:, None]
+
+
+# take C (electronic ambient), music only. It never repeats itself, so no stretch of it joins up on its own; this is
+# the join that suits the loop best: A minor in the music past the end fading over 8 s into C major at the start
+# (they share two notes), the same level on both sides, and its loudest stretch on the dive.
+TAKE_C_START, TAKE_C_FADE = 25.2, 8.0
 
 
 def accents(mus):
@@ -143,13 +154,19 @@ def preview(m4a, stem):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--preview', action='store_true', help='also make the quick look with each mix')
+    ap.add_argument('--take', choices=['B', 'C'], default='B',
+                    help='B: organ and strings, with and without the accents (default); C: electronic ambient, music only')
     a = ap.parse_args()
-    mus = music()
-    print('sound-design accents:')
-    full = accents(mus)
+    if a.take == 'C':
+        mus = music('take_C.mp3', TAKE_C_START, TAKE_C_FADE, ride=None)
+        mixes = [(mus, 'purnam12_x2_take_C_loop')]
+    else:
+        mus = music()
+        print('sound-design accents:')
+        mixes = [(accents(mus), 'purnam12_x2_soundtrack'), (mus, 'purnam12_x2_music_only')]
     d = seam_offset(mus)
     print(f'loop cut {1000 * d / SR:+.2f} ms from the first frame, where the first sample is {np.abs(mus[d % N]).max():.5f}')
-    for x, stem in ((np.roll(full, -d, 0), 'purnam12_x2_soundtrack'), (np.roll(mus, -d, 0), 'purnam12_x2_music_only')):
+    for x, stem in ((np.roll(x, -d, 0), stem) for x, stem in mixes):
         m4a = write(x, stem)
         if a.preview:
             preview(m4a, stem)

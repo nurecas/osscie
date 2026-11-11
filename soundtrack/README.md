@@ -4,6 +4,7 @@
 |---|---|
 | `purnam12_x2_soundtrack.m4a` / `.wav` | The score with four sound-design accents on the camera's big moves |
 | `purnam12_x2_music_only.m4a` / `.wav` | The score alone |
+| `purnam12_x2_take_C_loop.m4a` / `.wav` | Take C (electronic ambient) alone, looped for the film: no accents, no fader ride |
 | `source/` | What Runway generated: three takes of the score and five sound effects |
 
 Both mixes are exactly 58.5 s, the length of the 1755-frame double-speed film. Both are 48 kHz stereo at −14 LUFS
@@ -13,6 +14,15 @@ files are 24-bit masters.
 Like the picture, the soundtrack is a loop. The 4 s of music past the film's end are crossfaded into its opening, so
 the last sample flows on into the first. The cut sits 1.85 ms before the first frame, where the waveform crosses zero,
 so a single play starts without a click.
+
+## The take C loop
+
+Take C never repeats itself, so no stretch of it joins up on its own. The loop is the stretch that joins best: from
+25.2 s into the take, with the 8 s after it crossfaded into its opening. That fades A minor into C major (they share
+two notes) at the same level on both sides. Its loudest stretch falls on the dive (−14 dB), and it settles to about
+−20 dB before the loop point, as the picture returns to the opening view. Take C's own 5 s fade-in is left out, since
+it would dip at every loop. It is at −14.2 LUFS (held by the −1 dBTP ceiling), and the cut sits 1.19 ms before the
+first frame, at a zero crossing. To rebuild it: `python3 tools/soundtrack.py --take C --preview`.
 
 ## Putting it into the 4K video
 
