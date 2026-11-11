@@ -1,0 +1,16 @@
+{
+  "name": "spanda",
+  "version": "1.0.0",
+  "description": "Spanda: a web oscilloscope that runs on GitHub Pages",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "serve": "http-server -c-1 -p 8080 -s .",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
+    "lint": "eslint src tests sw.js",
+    "typecheck": "tsc -p jsconfig.json"
+  }
+}
