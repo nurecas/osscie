@@ -1,10 +1,12 @@
 // Audio sources: microphone or audio interface, audio files, tab or system audio, and CSV data files.
 
+import { scriptURL } from '../app/trust.js';
+
 const WORKLET_URL = new URL('./capture.worklet.js', import.meta.url);
 
 /** Builds an AudioContext with the capture worklet, delivering scaled blocks to onBlock. */
 async function captureGraph(ctx, channels, onSamples) {
-  await ctx.audioWorklet.addModule(WORKLET_URL);
+  await ctx.audioWorklet.addModule(scriptURL(WORKLET_URL));
   const node = new AudioWorkletNode(ctx, 'spanda-capture', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
     channelCount: channels, channelCountMode: 'explicit', channelInterpretation: 'discrete',

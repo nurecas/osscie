@@ -1,8 +1,10 @@
 // Main-thread facade for the DSP worker.
 
+import { scriptURL } from '../app/trust.js';
+
 export class Engine {
   constructor() {
-    this.worker = new Worker(new URL('./dsp.worker.js', import.meta.url), { type: 'module', name: 'spanda-dsp' });
+    this.worker = new Worker(scriptURL(new URL('./dsp.worker.js', import.meta.url)), { type: 'module', name: 'spanda-dsp' });
     this.seq = 0;
     this.waiters = new Map();
     this.pulling = null;
