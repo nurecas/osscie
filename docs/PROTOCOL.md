@@ -37,7 +37,7 @@ Lines of numbers separated by spaces, commas, tabs or semicolons, as Arduino's S
 a:0.13,b:1.97
 ```
 
-Up to four values per line become CH1 to CH4; `label:value` labels are shown as channel names. Text carries no
+Up to four values per line become CH1 to CH4 (`label:value` pairs are accepted; the labels are not shown). Text carries no
 timing, so Spanda estimates the sample rate from how fast lines arrive, or uses the rate set in the source
 settings. Text is limited by the serial link to a few thousand samples per second; use binary frames for more.
 
@@ -51,3 +51,9 @@ split across notifications.
 
 Microcontroller ADC pins take 0 to 3.3 V (or 5 V on a classic Arduino). Measure anything else through a
 divider, clamp diodes and a series resistor, and never connect anything to mains.
+
+## Bluetooth security
+
+The Nordic UART service in the ESP32 sketch is open: no pairing, no encryption. Anyone within range can read the
+stream or take the one connection while it is free. Stream only harmless test signals this way, or add pairing
+(BLE bonding with a passkey) to the sketch before using it near others.

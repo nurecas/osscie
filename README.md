@@ -5,7 +5,7 @@ phosphor glow. It reads USB oscilloscopes, audio interfaces, microphones, audio 
 boards, keeps a log of every session, and exports images, video, data and the log itself.
 Nothing is uploaded: signals, sessions and exports stay on your device.
 
-![Spanda showing a breathing AM wave and a ringing square](docs/screenshots/time.png)
+![Spanda showing a breathing AM wave and a ringing square](docs/screenshots/time.jpg)
 
 ## What it does
 
@@ -23,6 +23,16 @@ Nothing is uploaded: signals, sessions and exports stay on your device.
   frames from a recording; CSV, WAV and JSON data; the session as JSON, CSV, a Markdown notebook or a ZIP;
   presets as files or share links.
 - **Works offline** once loaded, and installs as an app.
+
+## Gallery
+
+| | |
+|---|---|
+| ![Intensity grading catching a rare glitch](docs/screenshots/grading.jpg) | ![XY: a torus knot drawn by two audio channels](docs/screenshots/xy-art.jpg) |
+| ![3D: the last sweeps in depth, with sparks](docs/screenshots/3d-history.jpg) | ![3D: spectrum mountains](docs/screenshots/3d-spectrum.jpg) |
+| ![The session log with notes and a bookmark](docs/screenshots/session.jpg) | ![Spectrum with peak readings](docs/screenshots/spectrum.jpg) |
+
+On a phone the controls open as a bottom sheet: [screenshot](docs/screenshots/phone-controls.jpg).
 
 ## Inputs
 
@@ -62,6 +72,9 @@ The repository is the site; there is no build step.
 1. Settings → Pages → *Build and deployment* → Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**.
 2. Pages needs a public repository on the free plan (or a paid plan for a private one).
 3. The site appears at `https://<user>.github.io/<repo>/` (or under your custom domain).
+4. For the best isolation give Spanda an origin of its own: a custom domain, or an account or organization that
+   hosts nothing else. Pages sites of one account share storage and device permissions
+   ([docs/SECURITY.md](docs/SECURITY.md)).
 
 ## Develop
 
@@ -69,7 +82,7 @@ The repository is the site; there is no build step.
 npm run serve          # http://localhost:8080 (any static server works)
 npm run test:unit      # Node: engine, protocols, formats, settings validation
 npm run test:e2e       # Playwright + headless Chromium: the app with simulated devices
-node tools/build-sw.mjs  # after changing shipped files: refresh the offline cache list
+npm run build:sw       # after changing shipped files: refresh the offline file list and its hashes
 ```
 
 The code is plain ES modules with no bundler: `src/engine` (signal processing in a worker), `src/render` (WebGL2

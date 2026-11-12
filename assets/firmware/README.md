@@ -10,8 +10,10 @@ These files are the open-source **fx2lafw** firmware from the sigrok project, un
 
 - Version: sigrok-firmware-fx2lafw 0.1.7 (Ubuntu package 0.1.7-1).
 - Licence: GNU General Public License, version 2 or later (see `COPYING`).
-- Source: https://sigrok.org/wiki/Fx2lafw and https://github.com/sigrokproject/sigrok-firmware-fx2lafw
-  (the Ubuntu source package `sigrok-firmware-fx2lafw` holds the exact source of these builds).
+- Source of these exact builds (GPL): the Ubuntu source package 0.1.7-1,
+  http://archive.ubuntu.com/ubuntu/pool/universe/s/sigrok-firmware-fx2lafw/sigrok-firmware-fx2lafw_0.1.7.orig.tar.gz
+  with its packaging (`sigrok-firmware-fx2lafw_0.1.7-1.dsc` and `sigrok-firmware-fx2lafw_0.1.7-1.debian.tar.xz` in the
+  same folder). Upstream: https://sigrok.org/wiki/Fx2lafw and https://github.com/sigrokproject/sigrok-firmware-fx2lafw.
 
 Spanda checks each file's SHA-256 against the values above before uploading it. The firmware goes into the
 scope's RAM over USB each time the scope is plugged in; nothing is written to the scope permanently.

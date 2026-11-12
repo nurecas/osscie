@@ -16,3 +16,6 @@ tests (the browser side is tested with simulated devices). Treat them as startin
 
 **Safety:** ADC pins take 0 to 3.3 V (Pico, ESP32) or 0 to 5 V (Uno). Put a divider, clamp diodes and a series
 resistor in front of anything else. Never connect a microcontroller to mains.
+
+**Bluetooth:** the ESP32 sketch's Nordic UART service is open (no pairing or encryption), so anyone nearby can
+read the stream or take the connection. Use it for harmless test signals, or add BLE bonding with a passkey.
