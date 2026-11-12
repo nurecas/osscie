@@ -44,6 +44,10 @@ function safeData(d) {
   }
 }
 
+/** Entry types that make a session worth keeping. */
+const KEEP_TYPES = new Set(['note', 'bookmark', 'capture', 'export', 'record']);
+const PRUNE_DAYS = 14;
+
 export const READING_COLUMNS = ['pp', 'max', 'min', 'mean', 'rms', 'acrms', 'amp', 'freq', 'period', 'duty', 'rise', 'fall'];
 
 export class Session {
@@ -78,7 +82,9 @@ export class Session {
       this.storageError = String(err && err.message || err);
     }
     this.settingsAtStart = this.app.store.snapshot();
-    this.log('start', 'Session started', { userAgent: navigator.userAgent.slice(0, 200) });
+    const caps = this.app.caps || {};
+    this.log('start', 'Session started', { browser: `${caps.browser || 'browser'} on ${caps.os || 'unknown system'}` });
+    this.prune();
     this.flushTimer = setInterval(() => this.flush(), 2000);
     window.addEventListener('pagehide', () => { this.meta.ended = Date.now(); this.flush(true); });
     return this;
@@ -101,11 +107,18 @@ export class Session {
     this.entries.push(e);
     this.queue.push(e);
     this.meta.entries = this.entries.length;
+    if (KEEP_TYPES.has(type)) this.meta.marks = (this.meta.marks || 0) + 1;
     for (const fn of this.listeners) fn(e);
     return e;
   }
 
-  async flush(final) {
+  /** Stores what is new. Flushes run one after another, so entries keep their order. */
+  flush(final) {
+    this.flushing = (this.flushing || Promise.resolve()).then(() => this.flushNow(final));
+    return this.flushing;
+  }
+
+  async flushNow(final) {
     if (!this.ok) return;
     const batch = this.queue.splice(0);
     try {
@@ -257,9 +270,24 @@ export class Session {
 
   async remove(id) { await DB.removeSession(id); }
 
+  /** Deletes every stored session except this one. */
   async clearAll() {
-    await DB.clearAll();
-    await DB.put('sessions', this.meta).catch(() => {});
+    for (const s of await this.past()) await DB.removeSession(s.id);
+  }
+
+  /**
+   * Every visit starts a session. Old sessions where nothing was kept (no notes, bookmarks, captures,
+   * exports or recordings) are removed after two weeks, so storage does not grow without end.
+   */
+  async prune() {
+    if (!this.ok) return;
+    try {
+      const cutoff = Date.now() - PRUNE_DAYS * 864e5;
+      for (const s of await this.past()) {
+        const empty = !s.recorded && (s.marks === undefined ? (s.entries || 0) <= 3 : s.marks === 0);
+        if (empty && s.started < cutoff) await DB.removeSession(s.id);
+      }
+    } catch { /* best effort */ }
   }
 
   usage() { return DB.estimate(); }

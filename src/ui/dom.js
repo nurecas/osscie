@@ -25,11 +25,21 @@ export function h(tag, props, ...children) {
   return el;
 }
 
+const SAFE_URL = /^(https?:|blob:|mailto:)$/;
+
 export function setProps(el, props) {
   for (const [k, v] of Object.entries(props)) {
     if (v === undefined || v === null || v === false) continue;
-    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (k === 'style' && typeof v === 'object') {
+    if (k.startsWith('on')) {
+      // handlers are functions only: a string would be code
+      if (typeof v !== 'function') throw new TypeError(`${k} must be a function`);
+      el.addEventListener(k.slice(2).toLowerCase(), v);
+      continue;
+    }
+    if ((k === 'href' || k === 'src') && typeof v === 'string' && !SAFE_URL.test(new URL(v, location.href).protocol)) {
+      throw new TypeError(`unsafe URL for ${k}`);
+    }
+    if (k === 'style' && typeof v === 'object') {
       for (const [sk, sv] of Object.entries(v)) {
         if (sk.startsWith('--')) el.style.setProperty(sk, String(sv)); else el.style[sk] = sv;
       }
@@ -121,4 +131,26 @@ export function clock(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+}
+
+/**
+ * Turns wheel and trackpad scrolling into whole steps: small trackpad deltas add up to one step, a mouse
+ * notch makes one, and sideways scrolling (Shift+wheel on macOS) counts too.
+ * @returns {(e: WheelEvent) => number} -1 (up), 1 (down) or 0 (not yet)
+ */
+export function wheelSteps() {
+  let acc = 0, at = 0;
+  return (e) => {
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * unit;
+    if (!d) return 0;
+    const now = performance.now();
+    if (now - at > 300 || Math.sign(d) !== Math.sign(acc)) acc = 0;
+    at = now;
+    acc += d;
+    if (Math.abs(acc) < 50) return 0;
+    const step = Math.sign(acc);
+    acc = 0;
+    return step;
+  };
 }

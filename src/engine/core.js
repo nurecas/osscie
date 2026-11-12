@@ -3,7 +3,7 @@
 
 import { Ring } from './ring.js';
 import { EdgeTrigger } from './trigger.js';
-import { lanczosAt, linearAt, minMaxColumns, INTERP_MARGIN } from './resample.js';
+import { lanczosAt, lanczosTaps, linearAt, minMaxColumns, INTERP_MARGIN } from './resample.js';
 import { measure, phaseDeg } from './measure.js';
 import { spectrumDbv, findPeaks } from './fft.js';
 import { VDIV_STEPS, TDIV_STEPS, nearestIndex } from './units.js';
@@ -57,16 +57,23 @@ export class Core {
    * @param {number} nIn
    */
   setFormat(fs, nIn) {
-    this.fs = fs;
-    this.nIn = Math.max(1, Math.min(MAX_IN, nIn | 0));
+    if (!(fs > 0) || !Number.isFinite(fs)) throw new Error(`bad sample rate ${fs}`);
+    const n = Math.max(1, Math.min(MAX_IN, nIn | 0));
     const cap = pow2Between(fs * 4, 1 << 16, 1 << 24);
-    this.rings = [];
-    for (let c = 0; c < NCH; c++) this.rings[c] = c < this.nIn || c === MATH ? new Ring(cap) : null;
-    this.filt = Array.from({ length: MAX_IN }, () => ({ hpX: 0, hpY: 0, lpY: 0, init: false }));
+    // allocate first: if memory runs out, the engine keeps its previous format
+    const rings = [];
+    for (let c = 0; c < NCH; c++) rings[c] = c < n || c === MATH ? new Ring(cap) : null;
+    this.fs = fs;
+    this.nIn = n;
+    this.rings = rings;
+    this.filt = Array.from({ length: MAX_IN }, () => ({ hpX: 0, hpY: 0, lpY: 0, last: 0, init: false }));
     this.scratch = Array.from({ length: NCH }, () => new Float32Array(0));
     this.trigger = new EdgeTrigger();
     this.pending = [];
     this.lastTrig = -Infinity;
+    this.lastValidTrig = -Infinity;
+    this.trigFed = false;
+    this.frozen = false;
     this.trigTimes = [];
     this.gaps = [];
     this.xyPos = -1;
@@ -79,6 +86,8 @@ export class Core {
     this.fftKey = '';
     this.lastFftEnd = -1;
     this.measAt = -Infinity;
+    this.measEvery = 100;
+    this.measBuf = new Float32Array(0);
     this.lastMeas = null;
     this.clipUntil = new Float64Array(MAX_IN).fill(-1);
     this.halt = false;
@@ -101,6 +110,8 @@ export class Core {
     }
     if (prev.time.tdiv !== cfg.time.tdiv || prev.time.pos !== cfg.time.pos || prev.acq.avg !== cfg.acq.avg
       || prev.trig.src !== cfg.trig.src || prev.mode !== cfg.mode) this.avg = null;
+    // a channel turned on, or its probe, inversion, coupling, bandwidth or the math changed: restart the averages
+    if (JSON.stringify([prev.ch, prev.math]) !== JSON.stringify([cfg.ch, cfg.math])) { this.avg = null; this.fftPow = null; }
     if (!prev.run && cfg.run) { this.halt = false; this.singleDone = false; }
     if (cfg.trig.mode !== 'single') { this.armed = false; this.halt = false; }
   }
@@ -143,11 +154,16 @@ export class Core {
   push(block) {
     const data = block.data;
     if (!data || !data.length) return;
-    if (block.fs !== this.fs || data.length !== this.nIn) this.setFormat(block.fs, data.length);
     const n = data[0].length;
     if (!n) return;
+    // Stopped, or holding a single capture: keep what was captured, so the display, its data export and
+    // its measurements stay the same samples. The stream resumes after a gap.
+    if (!this.running) { this.frozen = true; return; }
+    if (block.fs !== this.fs || data.length !== this.nIn) this.setFormat(block.fs, data.length);
     const abs0 = this.rings[0].end;
-    if (block.gap && abs0 > 0) {
+    const gap = !!block.gap || this.frozen;
+    this.frozen = false;
+    if (gap && abs0 > 0) {
       this.gaps.push(abs0);
       if (this.gaps.length > 64) this.gaps.shift();
       this.trigger.markGap();
@@ -155,7 +171,7 @@ export class Core {
     const cond = [];
     for (let c = 0; c < this.nIn; c++) {
       const x = data[c].length === n ? data[c] : new Float32Array(n);
-      cond[c] = this.condition(c, x, !!block.gap);
+      cond[c] = this.condition(c, x, gap);
       this.rings[c].push(cond[c]);
       if (block.clip && block.clip[c]) this.clipUntil[c] = abs0 + n + this.fs * 0.5;
     }
@@ -163,7 +179,15 @@ export class Core {
     this.rings[MATH].push(m);
     this.received += n;
 
-    if (this.running && this.usesTrigger()) {
+    if (!this.usesTrigger()) {
+      this.trigFed = false;
+    } else {
+      if (!this.trigFed) {
+        // triggering resumes (after XY, a spectrum, roll mode or a stop): no crossing against old samples
+        this.trigger.markGap();
+        this.pending = [];
+        this.trigFed = true;
+      }
       const t = this.cfg.trig;
       const src = t.src === MATH ? m : cond[t.src];
       if (src) {
@@ -173,7 +197,10 @@ export class Core {
           this.lastTrig = pos;
           this.trigTimes.push(pos);
         });
-        if (this.pending.length > 8192) this.pending.splice(0, this.pending.length - 8192);
+        if (this.pending.length > 8192) {
+          // a single capture wants the first trigger after arming; the display wants the newest
+          if (this.armed) this.pending.length = 8192; else this.pending.splice(0, this.pending.length - 8192);
+        }
         if (this.trigTimes.length > 512) this.trigTimes.splice(0, this.trigTimes.length - 512);
       }
     }
@@ -189,18 +216,35 @@ export class Core {
     const f = this.filt[c];
     const aHP = Math.exp((-2 * Math.PI * 1.5) / this.fs);
     const aLP = cc.bwl > 0 && cc.bwl < this.fs * 0.45 ? 1 - Math.exp((-2 * Math.PI * cc.bwl) / this.fs) : 0;
-    if (!f.init || gap) {
-      f.hpX = x[0] * k; f.hpY = 0; f.lpY = cc.ac ? 0 : x[0] * k; f.init = true;
+    if (!f.init || (cc.ac && !f.ac)) {
+      // Start the filters from the first real sample. AC coupling starts with the block's mean as its
+      // DC estimate, so the trace is centred at once instead of settling for a second.
+      let x0 = NaN, sum = 0, cnt = 0;
+      for (let i = 0; i < n; i++) {
+        const v = x[i] * k;
+        if (v - v === 0) { if (x0 !== x0) x0 = v; sum += v; cnt++; }
+      }
+      if (x0 !== x0) x0 = f.init ? f.last : 0;
+      const dc = cnt ? sum / cnt : x0;
+      f.hpX = x0; f.hpY = x0 - dc; f.lpY = cc.ac ? x0 - dc : x0;
+      if (!f.init) f.last = x0;
+      f.init = true;
     }
-    let { hpX, hpY, lpY } = f;
+    f.ac = !!cc.ac;
+    // across a gap the AC coupling keeps its DC estimate; the bandwidth filter restarts on the new data
+    let lpReset = gap;
+    let { hpX, hpY, lpY, last } = f;
     for (let i = 0; i < n; i++) {
       let v = x[i] * k;
-      if (v !== v) v = 0;
+      if (v - v === 0) last = v; else v = last; // NaN or ±Infinity: hold the last real value
       if (cc.ac) { hpY = aHP * (hpY + v - hpX); hpX = v; v = hpY; } else { hpX = v; hpY = 0; }
-      if (aLP) { lpY += aLP * (v - lpY); v = lpY; } else lpY = v;
+      if (aLP) {
+        if (lpReset) { lpY = v; lpReset = false; } else lpY += aLP * (v - lpY);
+        v = lpY;
+      } else lpY = v;
       out[i] = v;
     }
-    f.hpX = hpX; f.hpY = hpY; f.lpY = lpY;
+    f.hpX = hpX; f.hpY = hpY; f.lpY = lpY; f.last = last;
     return out;
   }
 
@@ -210,7 +254,7 @@ export class Core {
     const { op, a, b } = this.cfg.math;
     const xa = cond[a], xb = cond[b];
     if (!xa) { out.fill(0); return out; }
-    if (!xb) { out.set(xa); return out; }
+    if (!xb) { if (op === 'mul') out.fill(0); else out.set(xa); return out; } // a missing operand is 0 V
     switch (op) {
       case 'add': for (let i = 0; i < n; i++) out[i] = xa[i] + xb[i]; break;
       case 'mul': for (let i = 0; i < n; i++) out[i] = xa[i] * xb[i]; break;
@@ -245,12 +289,13 @@ export class Core {
       }
       frame.hold = frame.sweeps.length === 0;
     }
+    if (!this.running) frame.hold = true; // stopped: every mode keeps its picture
     if (mode === 'xy' || (mode === '3d' && cfg.view3d === 'tunnel')) frame.xy = this.running ? this.collectXY() : null;
     if (mode === 'ring') frame.ring = this.running ? this.collectRing(W) : null;
     if (mode === 'fft' || mode === 'waterfall' || (mode === '3d' && cfg.view3d === 'spectrum')) {
       frame.spectra = this.running ? this.computeSpectra() : null;
     }
-    if (cfg.measure && now - this.measAt >= 100) {
+    if (cfg.measure && (now - this.measAt >= this.measEvery || now < this.measAt)) {
       this.measAt = now;
       frame.meas = this.computeMeasurements(W);
     }
@@ -271,6 +316,7 @@ export class Core {
     const valid = this.gaps.length
       ? ready.filter((T) => !this.gaps.some((g) => g > T - preS - M && g < T + postS + M))
       : ready;
+    if (valid.length) this.lastValidTrig = valid[valid.length - 1];
     if (!this.running) return [];
     const cfg = this.cfg;
     if (cfg.trig.mode === 'single') {
@@ -293,7 +339,7 @@ export class Core {
     }
     if (cfg.trig.mode === 'auto') {
       const timeout = Math.max(0.1 * this.fs, 2 * (preS + postS));
-      if (end - this.lastTrig > timeout && end - M - postS - preS >= start && this.lastFreeEnd !== end) {
+      if (end - this.lastValidTrig > timeout && end - M - postS - preS >= start && this.lastFreeEnd !== end) {
         this.lastFreeEnd = end;
         this.autoFree = true;
         return [end - M - postS];
@@ -304,7 +350,10 @@ export class Core {
 
   collectSweeps(W) {
     const cfg = this.cfg, fs = this.fs;
-    const preS = cfg.time.pos * W * fs, postS = (1 - cfg.time.pos) * W * fs;
+    let preS = cfg.time.pos * W * fs, postS = (1 - cfg.time.pos) * W * fs;
+    // a window longer than the sample memory shows the part that fits, around the trigger
+    const room = this.rings[0].cap - 4 * M;
+    if (preS + postS > room) { const k = room / (preS + postS); preS *= k; postS *= k; W *= k; }
     const chosen = this.takeTriggers(preS, postS);
     if (!chosen.length) return [];
     this.lastSweepT = chosen[chosen.length - 1];
@@ -372,12 +421,13 @@ export class Core {
         const ring = this.rings[c];
         if (!ring || !this.chOn(c)) continue;
         const acc = this.avg.acc[c];
+        const lo = Math.floor(startPos), hi = Math.ceil(startPos + winS);
         for (let i = 0; i < count; i++) {
           const pos = startPos + i * step;
           let v;
           if (step <= 1) v = lanczosAt(ring, pos);
-          else { // box average over the column, centred on pos
-            const i0 = Math.floor(pos - step / 2), i1 = Math.max(i0 + 1, Math.floor(pos + step / 2));
+          else { // box average over the column, centred on pos, inside the window
+            const i0 = Math.max(lo, Math.floor(pos - step / 2)), i1 = Math.min(hi, Math.max(i0 + 1, Math.floor(pos + step / 2)));
             let s = 0;
             for (let j = i0; j < i1; j++) s += ring.at(j);
             v = s / (i1 - i0);
@@ -435,16 +485,26 @@ export class Core {
     if (this.xyPos < rx.start + INTERP_MARGIN || this.xyPos > end) {
       this.xyPos = Math.max(rx.start + INTERP_MARGIN, end - Math.floor(this.fs / 30));
     }
-    const maxPts = 262144;
+    // at most 1/15 s of signal per frame: a slow display then draws the newest part, which is all a
+    // phosphor this persistent would still show, instead of ever larger batches
+    const maxPts = Math.min(262144, Math.max(4096, Math.ceil(this.fs / 15) * U));
     let n = end - this.xyPos;
     if (n * U > maxPts) { this.xyPos = end - Math.floor(maxPts / U); n = end - this.xyPos; }
     const out = new Float32Array(n * U * 2);
+    const dx = rx.data, dy = ry.data, mx = rx.mask, my = ry.mask;
+    if (!this.taps || this.taps.U !== U) this.taps = { U, w: lanczosTaps(U) };
+    const tw = this.taps.w;
     let w = 0;
     for (let i = 0; i < n; i++) {
-      for (let u = 0; u < U; u++) {
-        const pos = this.xyPos + i + u / U;
-        out[w++] = U > 1 ? lanczosAt(rx, pos) : rx.at(pos);
-        out[w++] = U > 1 ? lanczosAt(ry, pos) : ry.at(pos);
+      const b = this.xyPos + i; // whole sample: the positions in between use precomputed Lanczos weights
+      out[w++] = dx[b & mx]; out[w++] = dy[b & my];
+      for (let u = 1; u < U; u++) {
+        let sx = 0, sy = 0;
+        for (let k = 0; k < 6; k++) {
+          const wt = tw[u * 6 + k], j = b - 2 + k;
+          sx += dx[j & mx] * wt; sy += dy[j & my] * wt;
+        }
+        out[w++] = sx; out[w++] = sy;
       }
     }
     this.xyPos = end;
@@ -534,7 +594,7 @@ export class Core {
       const out = new Float32Array(db.length);
       for (let k = 0; k < db.length; k++) out[k] = 10 * Math.log10(pow[k] + 1e-24);
       ch.push(out);
-      peaks.push(findPeaks(out, fs / N, 5));
+      peaks.push(findPeaks(out, fs / N, 5, -110, cfg.fft.window === 'flattop'));
     }
     return { binHz: fs / N, n: N, ch, peaks };
   }
@@ -545,13 +605,16 @@ export class Core {
     const avail = r0.end - r0.start;
     if (avail < 16) return null;
     const winS = Math.round(W * fs);
-    const L = Math.min(avail, 1 << 19, Math.max(winS, 32768));
+    // the whole displayed window (at least 32768 samples, so short windows still count several periods)
+    const L = Math.min(avail, 1 << 22, Math.max(winS, 32768));
+    this.measEvery = L > 1 << 20 ? 300 : 100;
     const endAt = this.running ? r0.end : Math.min(r0.end, Number.isFinite(this.lastSweepT)
       ? Math.ceil(this.lastSweepT + (1 - this.cfg.time.pos) * winS) : r0.end);
     const startAt = Math.max(r0.start, endAt - L);
     const n = endAt - startAt;
     if (n < 16) return null;
-    const x = new Float32Array(n);
+    if (this.measBuf.length < n) this.measBuf = new Float32Array(n);
+    const x = this.measBuf.subarray(0, n);
     const res = [];
     for (let c = 0; c < NCH; c++) {
       const ring = this.rings[c];
@@ -581,7 +644,7 @@ export class Core {
       fs, end, nIn: this.nIn,
       running: this.running,
       roll: this.isRoll(),
-      triggered: end - this.lastTrig < Math.max(0.25 * fs, 2.2 * W * fs),
+      triggered: end - this.lastValidTrig < Math.max(0.25 * fs, 2.2 * W * fs) + Math.min(W * fs, this.rings[0].cap),
       auto: this.autoFree,
       armed: this.armed,
       singleDone,
@@ -616,8 +679,11 @@ export class Core {
     return { fs, t0: (a - T) / fs, n, channels, names };
   }
 
-  /** Suggests scales, timebase and trigger from recent data. */
-  autoset() {
+  /**
+   * Suggests scales, timebase and trigger from recent data.
+   * @param {number} [trigSrc] keep this trigger source and find its level (otherwise the strongest channel)
+   */
+  autoset(trigSrc) {
     const fs = this.fs, r0 = this.rings[0];
     const avail = r0.end - r0.start;
     const L = Math.min(avail, Math.max(32768, Math.round(fs * 0.25)), 1 << 21);
@@ -640,6 +706,7 @@ export class Core {
     }
     if (best < 0) best = 0;
     const src = chs[best];
+    const levelOf = Number.isInteger(trigSrc) && this.rings[trigSrc] ? trigSrc : best;
     let tdiv = this.cfg.time.tdiv;
     const f = Number.isFinite(bestFreq) && bestFreq > 0 ? bestFreq : src.freq;
     if (Number.isFinite(f) && f > 0) {
@@ -647,10 +714,10 @@ export class Core {
       tdiv = TDIV_STEPS[nearestIndex(TDIV_STEPS, target)];
     }
     tdiv = Math.max(tdiv, TDIV_STEPS.find((s) => s * 10 * fs >= 40) || tdiv);
-    // trigger at the middle of the strongest channel's swing
-    this.rings[best].copy(r0.end - L, L, x);
+    // trigger at the middle of the trigger channel's swing
+    this.rings[levelOf].copy(r0.end - L, L, x);
     const mb = measure(x, fs);
     const level = Number.isFinite(mb.top) ? (mb.top + mb.base) / 2 : 0;
-    return { ch: chs.map(({ vdiv, offset }) => ({ vdiv, offset })), tdiv, trig: { src: best, level } };
+    return { ch: chs.map(({ vdiv, offset }) => ({ vdiv, offset })), tdiv, trig: { src: levelOf, level } };
   }
 }

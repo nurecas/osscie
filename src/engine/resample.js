@@ -30,6 +30,23 @@ export function lanczosAt(ring, pos) {
 }
 
 /**
+ * Lanczos weights for the U - 1 fractional phases u / U (u = 1 .. U-1), six taps each (samples i-2 .. i+3),
+ * normalised: for upsampling by a fixed factor without evaluating the kernel per point.
+ * @param {number} U
+ * @returns {Float64Array} row u at offset u * 6 (row 0 unused)
+ */
+export function lanczosTaps(U) {
+  const t = new Float64Array(U * 6);
+  for (let u = 1; u < U; u++) {
+    const f = u / U;
+    let sum = 0;
+    for (let k = -A + 1; k <= A; k++) sum += (t[u * 6 + k + A - 1] = lanczosKernel(f - k));
+    for (let j = 0; j < 6; j++) t[u * 6 + j] /= sum;
+  }
+  return t;
+}
+
+/**
  * Linear interpolation at a fractional absolute position.
  * @param {import('./ring.js').Ring} ring
  * @param {number} pos

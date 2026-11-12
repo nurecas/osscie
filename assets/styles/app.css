@@ -353,6 +353,14 @@ dialog.dlg[open] { display: flex; flex-direction: column; animation: dlg-in 0.28
   .brand-sub, .modes button span, .hide-medium { display: none; }
   .modes button { padding: 0 9px; }
 }
+@media (max-width: 1000px) {
+  .brand-name, .hide-small { display: none; }
+  .topbar { gap: 6px; padding: 0 10px; }
+  .chip { max-width: 170px; }
+  .btn.run { min-width: 0; width: 36px; padding: 0; }
+  .btn.run .run-label { display: none; }
+  .modes button { padding: 0 7px; }
+}
 @media (max-width: 760px) {
   :root { --top-h: 52px; }
   #app { grid-template-columns: 1fr; }
@@ -378,6 +386,11 @@ dialog.dlg[open] { display: flex; flex-direction: column; animation: dlg-in 0.28
   dialog.dlg { width: 100vw; max-height: 92dvh; border-radius: 20px 20px 0 0; margin-bottom: 0; }
   .row { grid-template-columns: 104px 1fr; }
   .form .row { grid-template-columns: 1fr; gap: 4px; }
+}
+@media (max-width: 400px) {
+  .brand { display: none; }
+  .chip { max-width: 112px; }
+  .btn.rec { padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }

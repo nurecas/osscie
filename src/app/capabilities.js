@@ -32,7 +32,8 @@ export function detect() {
     serial: 'serial' in nav,
     bluetooth: 'bluetooth' in nav,
     mic: !!(nav.mediaDevices && nav.mediaDevices.getUserMedia),
-    display: !!(nav.mediaDevices && nav.mediaDevices.getDisplayMedia) && !(iOS || android),
+    // sharing a tab's sound is a Chrome and Edge feature on computers; Firefox and Safari share pictures only
+    display: !!(nav.mediaDevices && nav.mediaDevices.getDisplayMedia) && !(iOS || android) && chromium,
     webcodecs: typeof VideoEncoder !== 'undefined',
     recorder: typeof MediaRecorder !== 'undefined',
     clipboardImage: typeof ClipboardItem !== 'undefined' && !!(nav.clipboard && nav.clipboard.write),

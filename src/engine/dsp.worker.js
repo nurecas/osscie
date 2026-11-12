@@ -31,7 +31,7 @@ self.onmessage = (e) => {
         break;
       }
       case 'autoset':
-        self.postMessage({ type: 'autoset', id: m.id, result: core.autoset() });
+        self.postMessage({ type: 'autoset', id: m.id, result: core.autoset(m.src) });
         break;
       case 'snapshot': {
         const result = core.snapshot();

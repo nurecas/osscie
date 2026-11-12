@@ -4,11 +4,18 @@ import { scriptURL } from '../app/trust.js';
 
 export class Engine {
   constructor() {
-    this.worker = new Worker(scriptURL(new URL('./dsp.worker.js', import.meta.url)), { type: 'module', name: 'spanda-dsp' });
     this.seq = 0;
     this.waiters = new Map();
     this.pulling = null;
     this.onerror = null;
+    this.cfg = null;
+    this.stalls = 0;
+    this.start();
+  }
+
+  start() {
+    this.worker = new Worker(scriptURL(new URL('./dsp.worker.js', import.meta.url)), { type: 'module', name: 'spanda-dsp' });
+    if (this.cfg) this.worker.postMessage({ type: 'config', cfg: this.cfg });
     this.worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'error') {
@@ -24,19 +31,46 @@ export class Engine {
     };
     this.worker.onerror = (e) => {
       if (this.onerror) this.onerror(e.message || 'DSP worker failed');
+      this.failAll(new Error('DSP worker failed'));
     };
   }
 
-  request(type, extra = {}) {
+  /** Rejects every outstanding request, so callers waiting on the worker carry on. */
+  failAll(err) {
+    for (const w of this.waiters.values()) { clearTimeout(w.timer); w.reject(err); }
+    this.waiters.clear();
+  }
+
+  /** A worker that stopped answering (crashed or out of memory) is replaced, with the same settings. */
+  restart() {
+    try { this.worker.terminate(); } catch { /* gone */ }
+    this.failAll(new Error('engine restarted'));
+    this.stalls = 0;
+    this.start();
+    if (this.onerror) this.onerror('the signal engine stopped answering and was restarted');
+  }
+
+  request(type, extra = {}, timeoutMs = 10000) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      this.waiters.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!this.waiters.has(id)) return;
+        this.waiters.delete(id);
+        reject(new Error('the signal engine did not answer'));
+        if (++this.stalls >= 3) this.restart();
+      }, timeoutMs);
+      this.waiters.set(id, {
+        timer,
+        resolve: (v) => { clearTimeout(timer); this.stalls = 0; resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      });
       this.worker.postMessage({ type, id, ...extra });
     });
   }
 
   /** @param {object} cfg engine configuration (see core.js defaultCoreConfig) */
   configure(cfg) {
+    this.cfg = cfg;
     this.worker.postMessage({ type: 'config', cfg });
   }
 
@@ -61,12 +95,12 @@ export class Engine {
   arm() { this.worker.postMessage({ type: 'arm' }); }
   clear() { this.worker.postMessage({ type: 'clear' }); }
   reset(fs, n) { this.worker.postMessage({ type: 'reset', fs, n }); }
-  autoset() { return this.request('autoset'); }
+  /** @param {number} [src] keep this trigger source */
+  autoset(src) { return this.request('autoset', { src }); }
   snapshot() { return this.request('snapshot'); }
 
   terminate() {
     this.worker.terminate();
-    for (const w of this.waiters.values()) w.reject(new Error('engine stopped'));
-    this.waiters.clear();
+    this.failAll(new Error('engine stopped'));
   }
 }

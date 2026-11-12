@@ -7,7 +7,7 @@ AudioData ClipboardItem CompressionStream DecompressionStream indexedDB IDBKeyRa
 HTMLElement HTMLCanvasElement CanvasRenderingContext2D OffscreenCanvas Image confirm alert btoa atob structuredClone caches
 clients globalThis Event CustomEvent EventTarget DataView matchMedia devicePixelRatio innerWidth innerHeight addEventListener
 queueMicrotask getComputedStyle Intl ReadableStream WritableStream AbortController DOMException MessageChannel
-IDBTransaction IDBDatabase WebGL2RenderingContext ImageData`.split(/\s+/).map((g) => [g, 'readonly']));
+IDBTransaction IDBDatabase WebGL2RenderingContext ImageData DataTransfer DragEvent`.split(/\s+/).map((g) => [g, 'readonly']));
 const node = Object.fromEntries('process Buffer global'.split(' ').map((g) => [g, 'readonly']));
 
 const rules = {

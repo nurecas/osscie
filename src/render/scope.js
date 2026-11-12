@@ -6,6 +6,7 @@ import { MATH } from '../engine/core.js';
 
 export const REF_SLOT = 5;
 const HISTORY_FLOATS = 6e6;
+const WF_ROWS_PER_SEC = 40; // waterfall scroll speed: 512 rows hold about 13 s
 
 /**
  * Settings the display depends on, flattened for quick comparison.
@@ -80,7 +81,7 @@ export class Scope {
       this.ph.clear();
       if (prevMode !== s.mode) {
         this.history = []; this.historyFloats = 0; this.cache = null;
-        if (s.mode === 'waterfall') this.ph.clearWaterfall();
+        if (s.mode === 'waterfall') { this.ph.clearWaterfall(); this.wfLast = null; this.wfDebt = 0; }
       } else {
         this.restoreFromHistory();
       }
@@ -298,6 +299,7 @@ export class Scope {
     for (const [slot, ls] of bySlot) this.ph.drawLines(slot, ls);
   }
 
+  /** @param {number} decay this frame's decay; 0 draws the reference at its full steady brightness at once */
   drawRef(decay) {
     if (!this.ref || this.settings.mode !== 'yt') return;
     const r = this.ref;
@@ -329,9 +331,16 @@ export class Scope {
         const chs = frame.spectra.ch.map((db, c) => (db ? c : -1)).filter((c) => c >= 0);
         const a = chs.length ? this.wfRow(frame.spectra.ch[chs[0]], frame.spectra.binHz) : null;
         const b = chs.length > 1 ? this.wfRow(frame.spectra.ch[chs[1]], frame.spectra.binHz) : null;
-        this.ph.waterfallRow(a, b);
+        this.wfLast = [a, b];
         this.wfColors = [chs[0] ?? 0, chs[1] ?? 1];
         this.lastSpectra = frame.spectra;
+      }
+      // rows advance with time, not with the frame rate: the same history on a 60 Hz or a 144 Hz screen,
+      // or a slow one; a stopped display stands still
+      const stopped = (frame && frame.hold && !frame.status.running) || (!frame && !s.run);
+      if (this.wfLast && !stopped) {
+        this.wfDebt = Math.min(8, (this.wfDebt || 0) + dt * WF_ROWS_PER_SEC);
+        for (; this.wfDebt >= 1; this.wfDebt -= 1) this.ph.waterfallRow(this.wfLast[0], this.wfLast[1]);
       }
       this.ph.render(this.grid, { waterfall: true, time: timeSec, divs: this.divs, wfColors: this.wfColors });
       return;
@@ -383,6 +392,7 @@ export class Scope {
       this.ph.decay(h.decay);
       this.drawLines(h.lines, h.decay);
     }
+    this.drawRef(0);
   }
 
   /** Sets or clears the reference trace from the latest frame lines of a channel. */

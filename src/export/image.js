@@ -14,13 +14,19 @@ function toBlob(canvas, type, q) {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('The image could not be encoded.'))), type, q));
 }
 
-/** What every export records about how it was made. */
-export function provenance(app, extra = {}) {
+/**
+ * What every export records about how it was made.
+ * @param {any} app
+ * @param {object} [extra]
+ * @param {boolean} [names] include the session's and the input's names (file or device), which may be private
+ */
+export function provenance(app, extra = {}, names = true) {
   const meas = app.lastMeas;
+  const info = app.sources.info;
   return {
     format: 'spanda-image', version: 1, app: `Spanda ${app.version}`, createdAt: new Date().toISOString(),
-    session: { id: app.session.id, name: app.session.meta.name },
-    source: app.sources.info ? { kind: app.sources.info.kind, label: app.sources.info.label, detail: app.sources.info.detail, fs: app.sources.info.fs } : null,
+    session: names ? { id: app.session.id, name: app.session.meta.name } : null,
+    source: info ? { kind: info.kind, ...(names ? { label: info.label, detail: info.detail } : {}), fs: info.fs } : null,
     readings: meas ? meas.ch.map((m, c) => (m ? { ch: c < 4 ? `CH${c + 1}` : 'MATH', pp: m.pp, rms: m.rms, mean: m.mean, freq: m.freq, duty: m.duty } : null)).filter(Boolean) : [],
     settings: presetOf(app.store.get()).settings,
     ...extra,
@@ -82,14 +88,14 @@ export async function renderImage(app, o) {
     sc.ph.dispose();
   }
   if (o.style === 'lab') {
-    drawLabels(ctx, W, H, { settings: s, grid, scale, info: app.sources.info, meas: app.lastMeas, session: app.session.meta.name });
+    drawLabels(ctx, W, H, { settings: s, grid, scale, info: app.sources.info, meas: app.lastMeas, session: o.names === false ? undefined : app.session.meta.name });
   }
-  const prov = provenance(app, { image: { width: W, height: H, style: o.style, mode: s.mode } });
+  const prov = provenance(app, { image: { width: W, height: H, style: o.style, mode: s.mode } }, o.names !== false);
   let blob = await toBlob(out, MIME[o.format] || 'image/png', 0.93);
   if (o.format === 'png') {
     const bytes = pngAddText(new Uint8Array(await blob.arrayBuffer()), {
       Software: `Spanda ${app.version}`,
-      Description: `Spanda oscilloscope capture, ${s.mode} mode${app.sources.info ? `, ${app.sources.info.label}` : ''}`,
+      Description: `Spanda oscilloscope capture, ${s.mode} mode${app.sources.info && o.names !== false ? `, ${app.sources.info.label}` : ''}`,
       'Creation Time': new Date().toUTCString(),
       spanda: JSON.stringify(prov),
     });
@@ -160,7 +166,7 @@ export function renderSvg(app, o) {
     label(g.x + g.w - 10, g.y + 22, `Spanda · ${new Date().toLocaleString()}`, o.plotter ? '#000' : pal.accent, 'end');
     if (app.sources.info) label(g.x + 10, g.y + 22, app.sources.info.label, o.plotter ? '#000' : '#cfc7bc');
   }
-  parts.push(`<metadata>${esc(JSON.stringify(provenance(app, { image: { width: W, height: H, style: o.style, vector: true } })))}</metadata>`);
+  parts.push(`<metadata>${esc(JSON.stringify(provenance(app, { image: { width: W, height: H, style: o.style, vector: true } }, o.names !== false)))}</metadata>`);
   parts.push('</svg>');
   return new Blob([parts.join('\n')], { type: 'image/svg+xml' });
 }

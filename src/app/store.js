@@ -69,14 +69,23 @@ export class Store {
    * @param {string} [origin]
    */
   patch(partial, origin = 'user') {
-    const merge = (base, p) => {
+    // objects and fixed tuples (channels) merge; variable-length lists (readings) are replaced whole
+    const merge = (base, p, spec) => {
+      if (spec && spec.t === 'list') return Array.isArray(p) ? p : base;
       if (!isObj(p) || Array.isArray(p) && !Array.isArray(base)) return p;
-      if (Array.isArray(base)) return base.map((v, i) => (Array.isArray(p) && i < p.length && p[i] !== undefined ? merge(v, p[i]) : v));
+      if (Array.isArray(base)) {
+        return base.map((v, i) => (Array.isArray(p) && i < p.length && p[i] !== undefined
+          ? merge(v, p[i], spec && spec.t === 'arr' ? spec.items[i] : null) : v));
+      }
       const o = { ...base };
-      for (const k of Object.keys(p)) if (Object.prototype.hasOwnProperty.call(base, k)) o[k] = merge(base[k], p[k]);
+      for (const k of Object.keys(p)) {
+        if (Object.prototype.hasOwnProperty.call(base, k)) {
+          o[k] = merge(base[k], p[k], spec && spec.t === 'obj' && Object.prototype.hasOwnProperty.call(spec.fields, k) ? spec.fields[k] : null);
+        }
+      }
       return o;
     };
-    this.commit(validate(this.schema, merge(structuredClone(this.state), partial)), origin);
+    this.commit(validate(this.schema, merge(structuredClone(this.state), partial, this.schema)), origin);
   }
 
   /** Replaces the whole state (validated). */

@@ -8,6 +8,7 @@ import { Recorder } from '../session/recorder.js';
 import { drawLabels, fontsReady } from './labels.js';
 import { palette } from '../render/palettes.js';
 import { zip } from './formats.js';
+import * as DB from '../session/db.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -73,9 +74,12 @@ export class LiveRecorder {
   get seconds() { return (performance.now() - this.started) / 1000; }
 
   async stop() {
+    this.frame(); // the newest picture, even if the display has not drawn since
     this.rec.stop();
     const blob = await this.done;
     this.ctx = null;
+    for (const t of this.rec.stream.getVideoTracks()) t.stop();
+    if (!blob.size) throw new Error('The recording came out empty: the display drew no frames while it ran. Try recording for longer.');
     return blob;
   }
 }
@@ -186,63 +190,74 @@ export async function renderVideo(app, o, onProgress, token) {
   if (s.trig.mode === 'single') s.trig = { ...s.trig, mode: 'auto' };
   await fontsReady();
 
+  if ((o.format === 'mp4' || o.format === 'webm') && typeof VideoEncoder === 'undefined') {
+    throw new Error('This browser cannot encode video frames; use a live recording instead.');
+  }
   // display and engine of our own, so the live view keeps running
   const stage = app.ui.stage.getBoundingClientRect();
   const k = Math.max(0.25, Math.sqrt((W * H) / Math.max(1, stage.width * stage.height)));
   const glc = document.createElement('canvas');
   const sc = new Scope(glc, { preserve: true, maxPixels: Math.min(W * H, 3840 * 2160) });
-  sc.setSettings(s);
-  sc.resize(W / k, H / k, k);
   const engine = new Engine();
-  engine.configure(toCoreConfig(s, sc));
-  const out = document.createElement('canvas');
-  out.width = W; out.height = H;
-  const ctx = out.getContext('2d', { willReadFrequently: o.format === 'gif' });
-  const pal = palette(s.disp.palette);
-
-  // seek: run the signal up to the start without drawing
-  for (const b of tape.until(start)) engine.push(b);
-
   let encoder = null, audioEnc = null, muxer = null, gif = null, media = null;
-  const frames = [];
-  if (o.format === 'mp4' || o.format === 'webm') {
-    if (typeof VideoEncoder === 'undefined') { engine.terminate(); throw new Error('This browser cannot encode video frames; use a live recording instead.'); }
-    media = await import('../../vendor/media.min.js');
-    const vcfg = await pickVideoConfig(o.format, W, H, fps);
-    if (!vcfg) { engine.terminate(); throw new Error(`This browser cannot encode ${o.format.toUpperCase()} at ${W}×${H}. Try a smaller size or the other format.`); }
-    const audioOk = o.sound && chunks[0].fs <= 384000 && typeof AudioEncoder !== 'undefined' ? await pickAudioConfig(o.format) : null;
-    if (o.sound && !audioOk) notes.push('This browser cannot encode the sound for this format, so the video is silent.');
-    const target = o.format === 'mp4' ? new media.Mp4Target() : new media.WebmTarget();
-    const Muxer = o.format === 'mp4' ? media.Mp4Muxer : media.WebmMuxer;
-    const videoTrack = o.format === 'mp4'
-      ? { codec: 'avc', width: W, height: H, frameRate: fps }
-      : { codec: vcfg.codec.startsWith('vp09') ? 'V_VP9' : 'V_VP8', width: W, height: H, frameRate: fps };
-    const audioTrack = audioOk ? (o.format === 'mp4' ? { codec: audioOk.mux, sampleRate: 48000, numberOfChannels: 2 } : { codec: 'A_OPUS', sampleRate: 48000, numberOfChannels: 2 }) : undefined;
-    muxer = new Muxer({ target, video: videoTrack, audio: audioTrack, firstTimestampBehavior: 'offset', ...(o.format === 'mp4' ? { fastStart: 'in-memory' } : {}) });
-    let encErr = null;
-    encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encErr = e; } });
-    encoder.configure(vcfg);
-    encoder.errorRef = () => encErr;
-    if (audioOk) {
-      audioEnc = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: (e) => { encErr = e; } });
-      audioEnc.configure(audioOk.cfg);
-      const [l, r] = tape.audio(start, duration);
-      const step = 4800;
-      for (let i = 0; i < l.length; i += step) {
-        const n = Math.min(step, l.length - i);
-        const data = new Float32Array(n * 2);
-        data.set(l.subarray(i, i + n), 0); data.set(r.subarray(i, i + n), n);
-        const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((i / 48000) * 1e6), data });
-        audioEnc.encode(ad);
-        ad.close();
-      }
-    }
-  } else if (o.format === 'gif') {
-    media = await import('../../vendor/media.min.js');
-    gif = media.GIFEncoder();
-  }
-
   try {
+    sc.setSettings(s);
+    sc.resize(W / k, H / k, k);
+    engine.configure(toCoreConfig(s, sc));
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const ctx = out.getContext('2d', { willReadFrequently: o.format === 'gif' });
+    const pal = palette(s.disp.palette);
+    // labels describe the recording: its input and when it was made
+    const first = chunks[0];
+    const info = first.src ? { ...first.src } : app.sources.info && { ...app.sources.info };
+    const wallAt = (t) => {
+      for (let i = tape.starts.length - 1; i >= 0; i--) {
+        if (t >= tape.starts[i]) return chunks[i].wall ? new Date(chunks[i].wall + (t - tape.starts[i]) * 1000) : undefined;
+      }
+      return undefined;
+    };
+
+    // seek: run the signal up to the start without drawing
+    for (const b of tape.until(start)) engine.push(b);
+
+    const frames = [];
+    if (o.format === 'mp4' || o.format === 'webm') {
+      media = await import('../../vendor/media.min.js');
+      const vcfg = await pickVideoConfig(o.format, W, H, fps);
+      if (!vcfg) throw new Error(`This browser cannot encode ${o.format.toUpperCase()} at ${W}×${H}. Try a smaller size or the other format.`);
+      const audioOk = o.sound && chunks[0].fs <= 384000 && typeof AudioEncoder !== 'undefined' ? await pickAudioConfig(o.format) : null;
+      if (o.sound && !audioOk) notes.push('This browser cannot encode the sound for this format, so the video is silent.');
+      const target = o.format === 'mp4' ? new media.Mp4Target() : new media.WebmTarget();
+      const Muxer = o.format === 'mp4' ? media.Mp4Muxer : media.WebmMuxer;
+      const videoTrack = o.format === 'mp4'
+        ? { codec: 'avc', width: W, height: H, frameRate: fps }
+        : { codec: vcfg.codec.startsWith('vp09') ? 'V_VP9' : 'V_VP8', width: W, height: H, frameRate: fps };
+      const audioTrack = audioOk ? (o.format === 'mp4' ? { codec: audioOk.mux, sampleRate: 48000, numberOfChannels: 2 } : { codec: 'A_OPUS', sampleRate: 48000, numberOfChannels: 2 }) : undefined;
+      muxer = new Muxer({ target, video: videoTrack, audio: audioTrack, firstTimestampBehavior: 'offset', ...(o.format === 'mp4' ? { fastStart: 'in-memory' } : {}) });
+      let encErr = null;
+      encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encErr = e; } });
+      encoder.configure(vcfg);
+      encoder.errorRef = () => encErr;
+      if (audioOk) {
+        audioEnc = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: (e) => { encErr = e; } });
+        audioEnc.configure(audioOk.cfg);
+        const [l, r] = tape.audio(start, duration);
+        const step = 4800;
+        for (let i = 0; i < l.length; i += step) {
+          const n = Math.min(step, l.length - i);
+          const data = new Float32Array(n * 2);
+          data.set(l.subarray(i, i + n), 0); data.set(r.subarray(i, i + n), n);
+          const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((i / 48000) * 1e6), data });
+          audioEnc.encode(ad);
+          ad.close();
+        }
+      }
+    } else if (o.format === 'gif') {
+      media = await import('../../vendor/media.min.js');
+      gif = media.GIFEncoder();
+    }
+
     for (let f = 0; f < total; f++) {
       if (token.cancelled) throw new Error('cancelled');
       const t = start + (f + 1) / fps;
@@ -253,7 +268,7 @@ export async function renderVideo(app, o, onProgress, token) {
       ctx.fillRect(0, 0, W, H);
       ctx.drawImage(glc, 0, 0, W, H);
       if (o.style === 'lab') {
-        drawLabels(ctx, W, H, { settings: s, grid: { x: sc.grid.x * k, y: sc.grid.y * k, w: sc.grid.w * k, h: sc.grid.h * k }, scale: k, info: app.sources.info && { ...app.sources.info }, meas: frame.meas || null });
+        drawLabels(ctx, W, H, { settings: s, grid: { x: sc.grid.x * k, y: sc.grid.y * k, w: sc.grid.w * k, h: sc.grid.h * k }, scale: k, info, meas: frame.meas || null, when: wallAt(t) });
       }
       if (encoder) {
         const err = encoder.errorRef();
@@ -295,8 +310,15 @@ export async function renderVideo(app, o, onProgress, token) {
   }
 }
 
-/** Seconds of signal recorded in a session. */
-export async function recordedSeconds(sessionId) {
-  const chunks = await Recorder.load(sessionId);
+/**
+ * Seconds of signal recorded in a session, from its metadata (without loading the recording).
+ * @param {string} sessionId
+ * @param {any} [app]
+ */
+export async function recordedSeconds(sessionId, app) {
+  const meta = app && app.session.id === sessionId ? app.session.meta : await DB.get('sessions', sessionId).catch(() => null);
+  if (meta && Number.isFinite(meta.recSeconds)) return meta.recSeconds;
+  if (meta && !meta.recorded) return 0;
+  const chunks = await Recorder.load(sessionId); // sessions stored before the metadata existed
   return chunks.reduce((s, c) => s + c.n / c.fs, 0);
 }

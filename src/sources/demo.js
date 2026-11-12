@@ -6,7 +6,7 @@ export const DEMO_PRESETS = {
   showcase: {
     label: 'Showcase', note: 'A breathing AM wave and a ringing square',
     ch: [{ wave: 'am', freq: 1000, amp: 1, mod: 2.5, depth: 0.55, noise: 0.01 }, { wave: 'ringing', freq: 1000, amp: 0.6, noise: 0.008 }],
-    view: { mode: 'yt', time: { tdiv: 2e-4, pos: 0.3 }, trig: { src: 1, level: 0, edge: 'rise', mode: 'auto' }, ch: [{ vdiv: 0.5, offset: -0.95 }, { vdiv: 0.5, offset: 0.8 }] },
+    view: { mode: 'yt', time: { tdiv: 2e-4, pos: 0.3 }, trig: { src: 1, level: 0, edge: 'rise', mode: 'auto' }, ch: [{ vdiv: 0.5, offset: -0.95 }, { vdiv: 0.5, offset: 0.5 }] },
   },
   lissajous: {
     label: 'Lissajous', note: 'Two sines at 3:2, slowly drifting in phase',

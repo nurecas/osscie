@@ -13,6 +13,7 @@ function friendly(err, kind) {
   const n = err && err.name;
   if (n === 'NotFoundError' && (kind === 'usb' || kind === 'serial' || kind === 'ble')) return null;
   if (n === 'AbortError') return null;
+  if (n === 'NotAllowedError' && kind === 'tab') return null; // the share picker was closed
   if (n === 'NotAllowedError') {
     return kind === 'audio' || kind === 'tab' ? 'Permission was not given. Allow it in the browser\'s address bar and try again.' : 'The browser did not allow access to the device.';
   }
@@ -32,6 +33,9 @@ export class Sources {
     this.state = 'idle';
     this.lastBlock = 0;
     this.warned = 0;
+    this.ticket = 0;
+    this.starting = null;
+    this.resuming = false;
   }
 
   create(kind, arg) {
@@ -51,38 +55,58 @@ export class Sources {
   }
 
   /**
+   * Starts an input. A different kind of input starts while the current one keeps running, and replaces
+   * it only once it works, so a cancelled picker or a failure changes nothing. The same kind of device is
+   * stopped first, since a port or device cannot be opened twice.
    * @param {string} kind
    * @param {any} [arg]
    */
   async connect(kind, arg = {}) {
     const app = this.app;
-    await this.disconnect(true);
+    const ticket = ++this.ticket;
+    this.dropPending();
+    if (this.current && this.current.kind === kind && ['usb', 'serial', 'ble', 'audio', 'tab'].includes(kind)) await this.disconnect(true);
+    if (ticket !== this.ticket) return;
     this.state = 'connecting';
     app.ui.onSource();
-    let src;
+    let src = null;
     try {
       src = this.create(kind, arg);
-      const res = await src.start((b) => this.onBlock(b), (e) => this.onEvent(e, src));
+      this.starting = src;
+      const res = await src.start((b) => this.onBlock(b, src), (e) => this.onEvent(e, src));
+      if (this.starting === src) this.starting = null;
+      if (ticket !== this.ticket) { await src.stop(); return; } // another input was chosen meanwhile
       if (res && res.needsReselect) {
         this.pending = src;
+        this.state = this.current ? 'live' : 'idle';
         app.session.log('source', `Loaded the open firmware into the ${res.model}; waiting for it to be selected again`);
         app.ui.showReselect(res.model);
         app.ui.onSource();
         return;
       }
-      this.adopt(src, res);
+      await this.replaceWith(src, res);
     } catch (err) {
+      if (this.starting === src) this.starting = null;
       try { if (src) await src.stop(); } catch { /* not started */ }
-      this.state = 'idle';
-      this.current = null;
-      this.info = null;
+      if (ticket !== this.ticket) return;
       const msg = friendly(err, kind);
+      this.state = this.current ? 'live' : 'idle';
       if (msg) {
-        toast(msg, { kind: 'err', action: { label: 'Back to the demo', run: () => this.connect('demo') } });
+        toast(msg, { kind: 'err', action: this.current ? undefined : { label: 'Back to the demo', run: () => this.connect('demo') } });
         app.session.log('error', `Could not open the input: ${msg}`, { kind });
+      } else if (!this.current) {
+        toast('Cancelled. No input is running.', { action: { label: 'Back to the demo', run: () => this.connect('demo') } });
       }
       app.ui.onSource();
     }
+  }
+
+  /** Stops the running input (if any) and makes src the current one. */
+  async replaceWith(src, info) {
+    const old = this.current;
+    this.current = null;
+    if (old && old !== src) { try { await old.stop(); } catch { /* already stopped */ } }
+    this.adopt(src, info);
   }
 
   adopt(src, info) {
@@ -96,45 +120,62 @@ export class Sources {
     this.app.onSourceChanged(info);
   }
 
+  /** Forgets a scope that is waiting for its second pick. */
+  dropPending() {
+    const p = this.pending;
+    if (!p) return;
+    this.pending = null;
+    this.app.ui.hideHint();
+    Promise.resolve().then(() => p.stop()).catch(() => {});
+  }
+
   /** Second click after a USB firmware upload. */
   async resume() {
     const src = this.pending;
-    if (!src) return;
+    if (!src || this.resuming) return;
+    this.resuming = true;
+    const ticket = this.ticket;
     try {
       const info = await src.resume();
-      this.adopt(src, info);
+      if (ticket !== this.ticket || this.pending !== src) { await src.stop(); return; }
+      await this.replaceWith(src, info);
     } catch (err) {
       const msg = friendly(err, 'usb');
       if (msg) toast(msg, { kind: 'err' });
+      else toast('Select the scope that appears as “fx2lafw”. If you unplugged it, connect it again from the start.');
+    } finally {
+      this.resuming = false;
     }
   }
 
-  onBlock(b) {
+  onBlock(b, src) {
+    if (src !== this.current) return; // a starting, replaced or leftover input
     const app = this.app;
     if (app.session.rec && app.session.rec.on) app.session.rec.push(b);
-    if (app.renderer && app.renderer.busy) return; // a video render owns the engine for a moment
     app.engine.push(b);
     this.lastBlock = performance.now();
   }
 
   onEvent(e, src) {
-    if (src !== this.current && src !== this.pending) return;
     const app = this.app;
+    const active = src === this.current;
+    if (!active && src !== this.pending && src !== this.starting) return;
     if (e.type === 'info') { toast(e.message); return; }
     if (e.type === 'warning') {
       app.session.log('warning', e.message);
       if (performance.now() - this.warned > 4000) { this.warned = performance.now(); toast(e.message, { kind: 'warn' }); }
       return;
     }
+    if (!active) return;
     if (e.type === 'disconnected' || e.type === 'ended') {
       app.session.log('warning', e.message);
       toast(e.message, { kind: 'warn', action: { label: 'Choose an input', run: () => app.ui.openConnect() } });
-      if (e.type === 'disconnected') {
-        const c = this.current;
+      // a microphone or a shared tab that ended is gone, like an unplugged device; a file just stops
+      if (e.type === 'disconnected' || src.kind === 'audio' || src.kind === 'tab') {
         this.current = null;
         this.state = 'idle';
-        if (this.info) this.info = { ...this.info, detail: 'disconnected' };
-        Promise.resolve().then(() => c && c.stop()).catch(() => {});
+        if (this.info) this.info = { ...this.info, detail: e.type === 'ended' ? 'ended' : 'disconnected' };
+        Promise.resolve().then(() => src.stop()).catch(() => {});
         app.ui.onSource();
       }
     }
@@ -153,9 +194,10 @@ export class Sources {
   }
 
   async disconnect(quiet) {
-    const c = this.current || this.pending;
+    const c = this.current;
+    if (!quiet) { this.ticket++; if (this.starting) { const s = this.starting; this.starting = null; Promise.resolve().then(() => s.stop()).catch(() => {}); } }
+    this.dropPending();
     this.current = null;
-    this.pending = null;
     this.info = null;
     this.state = 'idle';
     if (c) {

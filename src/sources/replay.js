@@ -20,7 +20,7 @@ export class ReplaySource {
     let fs = first.fs;
     this.timer = setInterval(() => {
       let due = Math.floor(((performance.now() - t0) / 1000) * fs) - made;
-      due = Math.min(due, Math.ceil(fs * 0.25));
+      if (due > fs * 0.25) { t0 = performance.now(); made = 0; due = Math.ceil(fs * 0.015); } // after a pause: carry on, no rush
       while (due > 0) {
         const c = this.chunks[ci];
         if (c.fs !== fs) { fs = c.fs; t0 = performance.now(); made = 0; }

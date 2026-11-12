@@ -99,3 +99,32 @@ test('hantek: firmware steps and shipped firmware hashes', async () => {
     assert.ok(steps.slice(1, -1).every((s) => s.data.length <= 4096));
   }
 });
+
+test('serial: a hostile stream of near-valid headers costs bounded work', () => {
+  // headers that claim 4096-sample frames, one per byte offset, all with bad CRCs
+  const n = 1 << 18, buf = new Uint8Array(n);
+  for (let i = 0; i + 20 < n; i += 3) {
+    buf[i] = 0xa5; buf[i + 1] = 0x5a; buf[i + 2] = 1; buf[i + 3] = 0x34; // f32, 4 channels
+    buf[i + 4] = 0x40; buf[i + 5] = 0x42; buf[i + 6] = 0x0f; buf[i + 7] = 0; // 1 MS/s
+    buf[i + 8] = 0x00; buf[i + 9] = 0x10; // 4096 samples
+    buf[i + 12] = 0; buf[i + 13] = 0; buf[i + 14] = 0x80; buf[i + 15] = 0x3f; // scale 1
+  }
+  const p = new StreamParser({ format: 'binary' });
+  const t0 = performance.now();
+  for (let i = 0; i < n; i += 4096) p.push(buf.subarray(i, i + 4096));
+  const ms = performance.now() - t0;
+  assert.ok(ms < 1500, `parsed in ${ms.toFixed(0)} ms`);
+});
+
+test('serial: a rate change needs to repeat before the stream switches', () => {
+  const p = new StreamParser({ format: 'binary' });
+  const ch = [Array.from({ length: 64 }, (_, i) => i)];
+  const frames = [];
+  for (let k = 0; k < 13; k++) frames.push(encodeFrame({ rate: k % 2 ? 1000 : 2000, seq: k, channels: ch }));
+  const blocks = frames.flatMap((f) => p.push(f));
+  assert.ok(blocks.every((b) => b.fs === 2000), 'alternating rates never take over');
+  const more = [3, 4, 5].flatMap((k) => p.push(encodeFrame({ rate: 1000, seq: 20 + k, channels: ch })));
+  assert.equal(more.length, 1, 'a steady new rate is taken on its third frame');
+  assert.equal(more[0].fs, 1000);
+  assert.equal(more[0].gap, true);
+});

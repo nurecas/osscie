@@ -5,7 +5,7 @@ import { fft, spectrumDbv, findPeaks, makeWindow } from '../../src/engine/fft.js
 import { Ring } from '../../src/engine/ring.js';
 import { EdgeTrigger } from '../../src/engine/trigger.js';
 import { measure, phaseDeg } from '../../src/engine/measure.js';
-import { lanczosAt } from '../../src/engine/resample.js';
+import { lanczosAt, lanczosTaps } from '../../src/engine/resample.js';
 import { Core, defaultCoreConfig, MATH } from '../../src/engine/core.js';
 
 const sine = (n, fs, f, a = 1, ph = 0, dc = 0) => Float32Array.from({ length: n }, (_, i) => dc + a * Math.sin(2 * Math.PI * f * i / fs + ph));
@@ -268,4 +268,203 @@ test('core: gaps never produce sweeps across a discontinuity', () => {
     const lo = s.t - 0.5 * 480 - 10, hi = s.t + 0.5 * 480 + 10;
     assert.ok(!(4800 > lo && 4800 < hi), 'sweep spans the gap');
   }
+});
+
+// ---- regressions from the independent review ----
+
+test('core: stop and single freeze the samples behind the display', () => {
+  const fs = 192000, core = new Core();
+  const cfg = defaultCoreConfig(); cfg.trig.mode = 'single'; cfg.time.tdiv = 1e-3; cfg.trig.level = 0.5;
+  core.configure(cfg);
+  let t = 0;
+  const push = (sec, fn) => {
+    for (let i = 0; i < Math.round(sec * fs); i += 1920) {
+      const a = Float32Array.from({ length: 1920 }, (_, k) => fn((t + k) / fs));
+      t += 1920;
+      core.push({ fs, data: [a, a] });
+    }
+  };
+  push(0.1, () => 0);
+  core.arm();
+  push(0.05, (x) => (x > 0.12 && x < 0.121 ? 1 : 0));
+  const f = core.pull(0);
+  assert.equal(f.sweeps.length, 1);
+  assert.ok(f.status.singleDone);
+  core.configure({ ...cfg, run: false });
+  const a = core.snapshot();
+  push(6, (x) => 0.02 * Math.sin(2 * Math.PI * 50 * x));
+  const b = core.snapshot();
+  assert.equal(b.t0, a.t0);
+  assert.equal(Math.max(...b.channels[0]), 1, 'the captured pulse is still in the exported data');
+  assert.ok(core.pull(1000).hold, 'the display holds');
+  // running again continues after a gap, with no sweep across it
+  core.configure({ ...cfg, run: true, trig: { ...cfg.trig, mode: 'auto' } });
+  push(0.2, (x) => Math.sin(2 * Math.PI * 1000 * x));
+  assert.ok(core.gaps.length >= 1, 'resume marks a gap');
+});
+
+test('core: every mode holds its picture while stopped', () => {
+  const fs = 48000;
+  for (const mode of ['xy', 'ring', 'fft', 'yt']) {
+    const core = new Core();
+    const cfg = defaultCoreConfig(); cfg.mode = mode; cfg.ring.lock = 'strobe';
+    core.configure(cfg);
+    feed(core, sine(9600, fs, 440), fs, 960, [sine(9600, fs, 660)]);
+    core.configure({ ...cfg, run: false });
+    assert.equal(core.pull(0).hold, true, mode);
+  }
+});
+
+test('core: auto mode free-runs when every trigger window holds a gap', () => {
+  const fs = 100000, B = 6554, core = new Core(); // 65 ms blocks, each after a gap; 100 ms window
+  const cfg = defaultCoreConfig(); cfg.time.tdiv = 10e-3; cfg.time.roll = 'off'; cfg.trig.mode = 'auto';
+  core.configure(cfg);
+  let t = 0, drawn = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = Float32Array.from({ length: B }, (_, i) => Math.sin(2 * Math.PI * 1000 * (t + i) / fs));
+    t += B;
+    core.push({ fs, data: [a, a], gap: true });
+    for (let p = 0; p < 4; p++) drawn += core.pull(k * 66 + p * 16).sweeps.length;
+  }
+  assert.ok(drawn >= 4, `free-run sweeps drawn: ${drawn}`);
+});
+
+test('core: a window longer than the sample memory still draws the part that fits', () => {
+  const fs = 48000, core = new Core(); // ring of 262144 samples (5.5 s); 2 s/div = 20 s window
+  const cfg = defaultCoreConfig(); cfg.time.tdiv = 2; cfg.time.roll = 'off'; cfg.trig.mode = 'auto';
+  core.configure(cfg);
+  let drawn = 0;
+  for (let k = 0; k < 80; k++) {
+    core.push({ fs, data: [sine(4800, fs, 3, 1, k * 4800 * 2 * Math.PI * 3 / fs)] });
+    drawn += core.pull(k * 100).sweeps.length;
+  }
+  assert.ok(drawn >= 1, 'not blank');
+});
+
+test('core: AC coupling keeps its DC estimate across gaps and starts centred', () => {
+  const fs = 1e6, B = 1 << 14, core = new Core();
+  const cfg = defaultCoreConfig(); cfg.ch[0].ac = true;
+  core.configure(cfg);
+  let t = 0;
+  for (let k = 0; k < 8; k++) {
+    const a = Float32Array.from({ length: B }, (_, i) => 1 + Math.sin(2 * Math.PI * 1000 * (t + i) / fs + 0.3));
+    t += B * 1.37;
+    core.push({ fs, data: [a, a], gap: true });
+    const r = core.rings[0], x = r.copy(r.end - B, B);
+    let m = 0;
+    for (const v of x) m += v;
+    near(m / B, 0, 0.05, `block ${k} mean`);
+  }
+});
+
+test('core: NaN and infinite samples never poison a channel or fire the trigger', () => {
+  const fs = 48000;
+  for (const opt of [{ ac: true }, { bwl: 1000 }, {}]) {
+    const core = new Core();
+    const cfg = defaultCoreConfig(); Object.assign(cfg.ch[0], opt); cfg.trig.level = 1; cfg.trig.mode = 'normal';
+    core.configure(cfg);
+    const x = Float32Array.from({ length: 9600 }, () => 2);
+    x[0] = NaN; x[5000] = Infinity; x[6000] = NaN;
+    core.push({ fs, data: [x] });
+    const r = core.rings[0], y = r.copy(0, 9600);
+    assert.ok(y.every(Number.isFinite), `finite with ${JSON.stringify(opt)}`);
+    if (!opt.ac) {
+      assert.equal(core.pending.length, 0, 'no trigger from a NaN dip');
+      near(y[6000], 2, 0.01, 'NaN holds the last value');
+    }
+  }
+});
+
+test('core: measurements cover the whole displayed window', () => {
+  const fs = 200000, core = new Core(); // 0.5 s/div = 5 s window, 1M samples, 0.5 Hz: 2.5 periods
+  const cfg = defaultCoreConfig(); cfg.time.tdiv = 0.5;
+  core.configure(cfg);
+  const n = 1060000;
+  for (let i = 0; i < n; i += 20000) {
+    const a = Float32Array.from({ length: 20000 }, (_, k) => Math.sin(2 * Math.PI * 0.5 * (i + k) / fs));
+    core.push({ fs, data: [a] });
+  }
+  const m = core.pull(0).meas;
+  assert.ok(m.window > 4.9, `window ${m.window}`);
+  near(m.ch[0].freq, 0.5, 0.01, 'frequency');
+  near(m.ch[0].pp, 2, 0.01, 'pk-pk');
+});
+
+test('measure: a lone spike changes neither the levels nor the frequency', () => {
+  const fs = 100000;
+  for (const spike of [2.2, 3, -1.2]) {
+    const x = square(100000, fs, 1000);
+    x[50123] = spike;
+    const m = measure(x, fs);
+    near(m.freq, 1000, 0.5, `freq with ${spike}`);
+    near(m.top, 1, 0.03, `top with ${spike}`);
+    near(m.base, 0, 0.03, `base with ${spike}`);
+    near(m.duty, 0.5, 0.01, `duty with ${spike}`);
+  }
+});
+
+test('core: no phantom sweep when triggering resumes after another mode', () => {
+  const fs = 48000, core = new Core();
+  const cfg = defaultCoreConfig(); cfg.time.tdiv = 1e-3; cfg.trig.level = 0; cfg.cols = 800;
+  core.configure(cfg);
+  let t = 0;
+  const block = (fn) => { const a = Float32Array.from({ length: 960 }, (_, k) => fn(t + k)); t += 960; return a; };
+  const sin100 = (i) => Math.sin(2 * Math.PI * 100 * i / fs);
+  for (let k = 0; k < 10; k++) { core.push({ fs, data: [block(sin100)] }); core.pull(k * 20); }
+  core.configure({ ...cfg, mode: 'xy' }); // the trigger is not fed in XY
+  for (let k = 0; k < 3; k++) { core.push({ fs, data: [block(() => 1)] }); core.pull(300 + k * 20); }
+  core.configure({ ...cfg });
+  let checked = 0;
+  for (let k = 0; k < 6; k++) {
+    core.push({ fs, data: [block((i) => sin100(i + 13))] });
+    for (const s of core.pull(500 + k * 20).sweeps) {
+      const pts = s.ch[0];
+      let best = 0;
+      for (let i = 0; i < pts.length / 2; i++) if (Math.abs(pts[2 * i]) < Math.abs(pts[2 * best])) best = i;
+      near(pts[2 * best + 1], 0, 0.05, 'trace crosses the level at the trigger');
+      checked++;
+    }
+  }
+  assert.ok(checked > 0);
+});
+
+test('core: averaging restarts when a channel is switched on', () => {
+  const fs = 48000, core = new Core();
+  const cfg = defaultCoreConfig(); cfg.acq.avg = 64; cfg.time.tdiv = 1e-3; cfg.ch[1].on = false;
+  core.configure(cfg);
+  const two = () => Float32Array.from({ length: 4800 }, () => 2);
+  for (let k = 0; k < 20; k++) { core.push({ fs, data: [sine(4800, fs, 1000, 1, k * 0.0), two()] }); core.pull(k); }
+  core.configure({ ...cfg, ch: cfg.ch.map((c, i) => (i === 1 ? { ...c, on: true } : c)) });
+  core.push({ fs, data: [sine(4800, fs, 1000), two()] });
+  const s = core.pull(100).sweeps[0];
+  const pts = s.ch[1];
+  near(pts[pts.length >> 1 | 1], 2, 0.01, 'the first averaged CH2 sweep reads 2 V');
+});
+
+test('resample: precomputed Lanczos taps match lanczosAt', () => {
+  const r = new Ring(4096);
+  r.push(Float32Array.from({ length: 3000 }, () => Math.random() * 2 - 1));
+  for (const U of [2, 4, 8]) {
+    const w = lanczosTaps(U);
+    for (let b = 100; b < 110; b++) {
+      for (let u = 1; u < U; u++) {
+        let v = 0;
+        for (let k = 0; k < 6; k++) v += r.at(b - 2 + k) * w[u * 6 + k];
+        near(v, lanczosAt(r, b + u / U), 1e-6, `U=${U} u=${u}`);
+      }
+    }
+  }
+});
+
+test('units and math: more number forms; a missing math operand is 0 V', () => {
+  assert.equal(parseSI('1E3'), 1000);
+  assert.equal(parseSI('10.'), 10);
+  assert.equal(parseSI('5 Ω'), 5);
+  assert.equal(parseSI('1 MHz'), 1e6);
+  assert.equal(parseSI('2.5 ms'), 0.0025);
+  const core = new Core();
+  const cfg = defaultCoreConfig(); cfg.math = { on: true, op: 'mul', a: 0, b: 1 };
+  core.configure(cfg);
+  core.push({ fs: 48000, data: [Float32Array.from({ length: 480 }, () => 3)] });
+  assert.equal(core.rings[MATH].at(100), 0);
 });

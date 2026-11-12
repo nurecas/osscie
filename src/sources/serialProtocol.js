@@ -7,15 +7,24 @@ export const TYPES = [
 ];
 const MAX_N = 4096, MAX_RATE = 100e6, MAX_BUFFER = 1 << 20;
 
-/** CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF). */
+const CRC_TABLE = new Uint16Array(256);
+for (let n = 0; n < 256; n++) {
+  let c = n << 8;
+  for (let b = 0; b < 8; b++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+  CRC_TABLE[n] = c;
+}
+
+/** CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF), table-driven. */
 export function crc16(bytes, start = 0, end = bytes.length) {
   let crc = 0xffff;
-  for (let i = start; i < end; i++) {
-    crc ^= bytes[i] << 8;
-    for (let b = 0; b < 8; b++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
-  }
+  for (let i = start; i < end; i++) crc = ((crc << 8) ^ CRC_TABLE[((crc >> 8) ^ bytes[i]) & 0xff]) & 0xffff;
   return crc;
 }
+
+// Work allowed per push, in bytes checked by CRC: a stream of near-valid headers cannot stall the page
+const WORK_PER_BYTE = 8, WORK_BASE = 1 << 18;
+// a frame format (rate, channels) must repeat this often before the stream switches to it
+const FORMAT_CONFIRM = 3;
 
 /**
  * Builds a frame (used by tests and as a reference for firmware authors).
@@ -57,7 +66,10 @@ export class StreamParser {
     this.len = 0;
     this.lastSeq = -1;
     this.mode = this.format === 'auto' ? null : this.format;
-    this.stats = { frames: 0, crcErrors: 0, resyncs: 0, lines: 0, bytes: 0 };
+    this.stats = { frames: 0, crcErrors: 0, resyncs: 0, lines: 0, bytes: 0, skipped: 0 };
+    this.work = 0;
+    this.format = null;     // accepted [rate, channels]
+    this.candidate = null;  // a new format and how often it has been seen
     this.text = { carry: '', chans: 0, t0: -1, lines: 0, rate: 0, labels: [] };
     this.decoder = new TextDecoder();
   }
@@ -92,6 +104,7 @@ export class StreamParser {
    */
   push(bytes, now = Date.now()) {
     this.stats.bytes += bytes.length;
+    this.work = WORK_BASE + WORK_PER_BYTE * bytes.length;
     if (!this.mode) {
       this.append(bytes);
       this.detect();
@@ -114,6 +127,7 @@ export class StreamParser {
       if (b[i] === SYNC0 && b[i + 1] === SYNC1 && this.headerOk(i)) {
         const total = this.frameLength(i);
         if (i + total <= n) {
+          if ((this.work -= total) < 0) break;
           const end = i + total - 2;
           if (crc16(b, i + 2, end) === (b[end] | (b[end + 1] << 8))) { this.mode = 'binary'; return; }
         }
@@ -157,9 +171,15 @@ export class StreamParser {
       if (b[i] !== SYNC0 || b[i + 1] !== SYNC1 || !this.headerOk(i)) { i++; this.stats.resyncs++; continue; }
       const total = this.frameLength(i);
       if (i + total > this.len) break; // wait for the rest
+      if ((this.work -= total) < 0) {
+        // too much checking for this much input: drop what was scanned and carry on with new data
+        this.stats.skipped += i;
+        break;
+      }
       const end = i + total - 2;
       if (crc16(b, i + 2, end) !== (b[end] | (b[end + 1] << 8))) { this.stats.crcErrors++; i++; continue; }
-      out.push(this.decodeFrame(i));
+      const f = this.decodeFrame(i);
+      if (this.acceptFormat(f)) out.push(f);
       i += total;
     }
     if (i > 0) { b.copyWithin(0, i, this.len); this.len -= i; }
@@ -179,6 +199,21 @@ export class StreamParser {
       for (const p of m.parts) { p.forEach((d, c) => data[c].set(d, o)); o += p[0].length; }
       return { fs: m.fs, data, gap: m.gap };
     });
+  }
+
+  /**
+   * A change of rate or channel count is taken only once it repeats, so a corrupt or hostile stream
+   * cannot make the engine rebuild its buffers on every frame.
+   */
+  acceptFormat(f) {
+    const key = `${f.fs}:${f.data.length}`;
+    if (!this.format || this.format === key) { this.format = key; this.candidate = null; return true; }
+    if (!this.candidate || this.candidate.key !== key) this.candidate = { key, seen: 0 };
+    if (++this.candidate.seen < FORMAT_CONFIRM) { this.stats.resyncs++; return false; }
+    this.format = key;
+    this.candidate = null;
+    f.gap = true;
+    return true;
   }
 
   decodeFrame(i) {

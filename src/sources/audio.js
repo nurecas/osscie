@@ -91,7 +91,7 @@ export class AudioInputSource {
     this.info = {
       kind: 'audio', label: track.label || 'Audio input',
       detail: `${(fs / 1000).toFixed(1)} kHz · ${channels === 1 ? 'mono' : 'stereo'}`,
-      channels, fs, device: { label: track.label || '', deviceId: ts.deviceId || '' },
+      channels, fs, device: { label: track.label || '' },
     };
     return this.info;
   }
@@ -113,7 +113,9 @@ export class AudioInputSource {
   }
 }
 
-const MAX_FILE = 512 * 1024 * 1024;
+// Decoding expands a file to 32-bit samples at the device rate, often ten times its size or more
+const MAX_PCM_FILE = 256 * 1024 * 1024;       // WAV, AIFF, FLAC
+const MAX_COMPRESSED_FILE = 40 * 1024 * 1024; // MP3, AAC, Ogg, Opus: about 20 minutes or more
 
 export class AudioFileSource {
   /**
@@ -130,7 +132,9 @@ export class AudioFileSource {
   }
 
   async start(onBlock, onEvent = () => {}) {
-    if (this.file.size > MAX_FILE) throw new Error('That file is larger than 512 MB.');
+    const pcm = /\.(wav|wave|aif|aiff|flac)$/i.test(this.file.name);
+    const max = pcm ? MAX_PCM_FILE : MAX_COMPRESSED_FILE;
+    if (this.file.size > max) throw new Error(`That file is larger than ${max / 1048576} MB, more than the browser can decode safely. Trim it first.`);
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     let audio;
     try {
@@ -163,7 +167,13 @@ export class AudioFileSource {
     if (this.out) this.out.gain.value = s.audible ? 1 : 0;
     if (this.player) {
       this.player.loop = s.loop;
-      this.player.playbackRate.value = s.speed;
+      if (s.speed !== this.rate) {
+        // keep the position: time played so far counts at the old speed
+        this.offset = this.position;
+        this.startedAt = this.ctx.currentTime;
+        this.rate = s.speed;
+        this.player.playbackRate.value = s.speed;
+      }
     }
   }
 
@@ -184,6 +194,7 @@ export class AudioFileSource {
     const t = Math.max(0, Math.min(this.audio.duration - 0.01, at));
     p.start(0, t);
     this.player = p;
+    this.rate = s.speed;
     this.offset = t;
     this.startedAt = this.ctx.currentTime;
     this.playing = true;
@@ -207,9 +218,8 @@ export class AudioFileSource {
   get position() {
     if (!this.audio) return 0;
     if (!this.playing || !this.player) return this.offset;
-    const s = this.getSettings();
-    let t = this.offset + (this.ctx.currentTime - this.startedAt) * s.speed;
-    if (s.loop) t %= this.audio.duration;
+    let t = this.offset + (this.ctx.currentTime - this.startedAt) * (this.rate || 1);
+    if (this.player.loop) t %= this.audio.duration;
     return Math.min(t, this.audio.duration);
   }
 
@@ -261,38 +271,62 @@ export class TabAudioSource {
   }
 }
 
+const MAX_DATA_FILE = 64 * 1024 * 1024;
+const MAX_ROWS = 4_000_000;
+const PLAY_RATE = 2e6;   // samples a second played at most: faster data (scope exports) plays slowed down
+const MAX_BLOCK = 65536;
+
 /**
  * Parses CSV or TSV numbers: an optional header, an optional time column, up to four value columns.
  * @param {string} text
  * @returns {{fs: number, data: Float32Array[], names: string[]}}
  */
 export function parseCsv(text) {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() && !l.trimStart().startsWith('#'));
-  if (lines.length < 2) throw new Error('The file has fewer than two rows of data.');
+  const lines = text.split(/\r\n|\r|\n/);
   const split = (l) => l.split(/[,;\t]|\s{2,}/).map((x) => x.trim());
+  const blank = (l) => { const t = l.trim(); return !t || t[0] === '#'; };
+  let i = 0;
+  while (i < lines.length && blank(lines[i])) i++;
+  if (i >= lines.length) throw new Error('The file has no rows of data.');
   let header = null;
-  if (split(lines[0]).some((x) => x && Number.isNaN(Number(x)))) header = split(lines.shift());
-  const rows = [];
-  for (const l of lines.slice(0, 20_000_000)) {
-    const v = split(l).map(Number);
-    if (v.some((x) => !Number.isFinite(x))) continue;
-    rows.push(v);
+  const head = split(lines[i]);
+  if (head.some((x) => x && Number.isNaN(Number(x)))) { header = head; i++; }
+  // columns grow as rows arrive (no array per row: large files stay small in memory)
+  let cols = 0, n = 0, cap = 0;
+  let columns = [];
+  const row = new Float64Array(5);
+  for (; i < lines.length && n < MAX_ROWS; i++) {
+    const l = lines[i];
+    if (blank(l)) continue;
+    const parts = split(l);
+    if (!cols) { cols = Math.min(5, parts.length); columns = Array.from({ length: cols }, () => new Float64Array(0)); }
+    if (parts.length < cols) continue;
+    let ok = true;
+    for (let c = 0; c < cols && ok; c++) { const v = Number(parts[c]); row[c] = v; ok = Number.isFinite(v); }
+    if (!ok) continue;
+    if (n === cap) {
+      cap = Math.max(4096, cap * 2);
+      columns = columns.map((col) => { const d = new Float64Array(cap); d.set(col.subarray(0, n)); return d; });
+    }
+    for (let c = 0; c < cols; c++) columns[c][n] = row[c];
+    n++;
   }
-  if (rows.length < 2) throw new Error('No numeric rows were found.');
-  const cols = Math.min(...rows.slice(0, 100).map((r) => r.length));
-  const timeLike = header ? /^(t|time|sec|seconds|s|x-axis)/i.test(header[0] || '') : false;
+  if (n < 2) throw new Error('No numeric rows were found.');
+  // a time column: named like one, or rising steadily
+  const timeLike = header ? /^(t|time|timestamp|sec|secs|seconds|s|x-axis)\b/i.test(header[0] || '') : false;
   let monotonic = cols > 1;
-  for (let i = 1; i < Math.min(rows.length, 1000) && monotonic; i++) if (!(rows[i][0] > rows[i - 1][0])) monotonic = false;
+  for (let k = 1; k < Math.min(n, 1000) && monotonic; k++) if (!(columns[0][k] > columns[0][k - 1])) monotonic = false;
   const hasTime = cols > 1 && (timeLike || monotonic);
   let fs = 1000;
   if (hasTime) {
-    const dt = (rows[rows.length - 1][0] - rows[0][0]) / (rows.length - 1);
-    if (dt > 0) fs = 1 / dt;
+    const dt = (columns[0][n - 1] - columns[0][0]) / (n - 1);
+    if (dt > 0 && Number.isFinite(1 / dt)) fs = 1 / dt;
   }
   const first = hasTime ? 1 : 0;
-  const n = Math.min(4, cols - first);
-  const data = Array.from({ length: n }, (_, c) => Float32Array.from(rows, (r) => r[first + c]));
-  const names = Array.from({ length: n }, (_, c) => (header && header[first + c]) || `CH${c + 1}`);
+  const m = Math.min(4, cols - first);
+  if (m < 1) throw new Error('The file has a time column but no values.');
+  const data = Array.from({ length: m }, (_, c) => Float32Array.from(columns[first + c].subarray(0, n)));
+  const names = Array.from({ length: m }, (_, c) => (header && header[first + c]) || `CH${c + 1}`);
   return { fs, data, names };
 }
 
@@ -305,26 +339,34 @@ export class DataFileSource {
   }
 
   async start(onBlock) {
-    if (this.file.size > 200 * 1024 * 1024) throw new Error('That file is larger than 200 MB.');
+    if (this.file.size > MAX_DATA_FILE) throw new Error('That file is larger than 64 MB.');
     const { fs, data, names } = parseCsv(await this.file.text());
     this.fs = fs; this.data = data; this.pos = 0;
     const n = data[0].length;
-    let t0 = performance.now(), made = 0;
+    const rate = Math.min(fs, PLAY_RATE);
+    let t0 = performance.now(), made = 0, wrapped = false;
+    const emit = (k) => {
+      while (k > 0) {
+        const take = Math.min(k, n - this.pos);
+        onBlock({ fs, data: data.map((d) => d.slice(this.pos, this.pos + take)), gap: wrapped && this.pos === 0 });
+        this.pos += take;
+        k -= take;
+        if (this.pos >= n) { this.pos = 0; wrapped = true; } // loops, with a gap at the seam
+      }
+    };
     this.timer = setInterval(() => {
-      const due = Math.floor(((performance.now() - t0) / 1000) * fs);
-      let k = Math.min(due - made, Math.ceil(fs * 0.25));
+      let due = Math.floor(((performance.now() - t0) / 1000) * rate) - made;
+      if (due > rate * 0.25) { t0 = performance.now(); made = 0; due = Math.ceil(rate * 0.015); } // after a pause: carry on, no rush
+      const k = Math.min(due, MAX_BLOCK);
       if (k <= 0) return;
       made += k;
-      const out = data.map(() => new Float32Array(k));
-      for (let i = 0; i < k; i++) {
-        for (let c = 0; c < data.length; c++) out[c][i] = data[c][this.pos];
-        this.pos = (this.pos + 1) % n;
-      }
-      onBlock({ fs, data: out, gap: this.pos < k });
+      emit(k);
     }, 15);
+    const slow = fs / rate;
     this.info = {
       kind: 'data', label: this.file.name,
-      detail: `${n.toLocaleString()} samples · ${names.join(', ')} · loops`, channels: data.length, fs, names,
+      detail: `${n.toLocaleString()} samples · ${names.join(', ')} · loops${slow > 1.01 ? ` · ${Math.round(slow).toLocaleString()}× slowed` : ''}`,
+      channels: data.length, fs, names,
     };
     return this.info;
   }

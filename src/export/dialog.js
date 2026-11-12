@@ -20,7 +20,7 @@ const SHAPES = {
 };
 
 function loadPrefs() {
-  const d = { imgStyle: 'lab', imgShape: 'window', imgSize: 2160, imgFormat: 'png', sidecar: false, vidStyle: 'art', vidShape: '16:9', vidSize: 1080, vidFps: 30, vidFormat: 'mp4', vidSound: true, liveStyle: 'lab', liveSound: true };
+  const d = { imgStyle: 'lab', imgShape: 'window', imgSize: 2160, imgFormat: 'png', sidecar: false, names: true, vidStyle: 'art', vidShape: '16:9', vidSize: 1080, vidFps: 30, vidFormat: 'mp4', vidSound: true, liveStyle: 'lab', liveSound: true };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     for (const k of Object.keys(d)) if (p && typeof p[k] === typeof d[k]) d[k] = p[k];
@@ -77,18 +77,24 @@ function imageTab(app, P) {
     const [w, hh] = sizeFor(app, P.imgShape, P.imgSize);
     try {
       if (P.imgFormat === 'svg') {
-        const blob = renderSvg(app, { width: w, height: hh, style: P.imgStyle, plotter: P.plotter });
+        const blob = renderSvg(app, { width: w, height: hh, style: P.imgStyle, plotter: P.plotter, names: P.names });
         save(app, blob, fname(P.plotter ? 'plotter' : 'traces', 'svg'), 'vector image', { width: w, height: hh });
         return;
       }
-      const { blob, prov } = await renderImage(app, { width: w, height: hh, style: P.imgStyle, format: copy ? 'png' : P.imgFormat });
       if (copy) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        // the clipboard call happens within the click (Safari requires it); the picture follows
+        const made = renderImage(app, { width: w, height: hh, style: P.imgStyle, format: 'png', names: P.names }).then((r) => r.blob);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': made })]);
+        const blob = await made;
         app.session.exported('image to the clipboard', `${w}×${hh} PNG`, { bytes: blob.size });
         toast('Copied the image.', { kind: 'ok' });
         return;
       }
-      const name = fname(app.store.get('mode'), P.imgFormat === 'jpeg' ? 'jpg' : P.imgFormat);
+      const { blob, prov } = await renderImage(app, { width: w, height: hh, style: P.imgStyle, format: P.imgFormat, names: P.names });
+      // a browser without a WebP encoder hands back PNG: name the file for what it is
+      const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type] || 'png';
+      if (P.imgFormat === 'webp' && ext !== 'webp') toast('This browser cannot write WebP, so the image is a PNG.');
+      const name = fname(app.store.get('mode'), ext);
       save(app, blob, name, 'image', { width: w, height: hh, style: P.imgStyle });
       if (P.sidecar) download(new Blob([JSON.stringify(prov, null, 2)], { type: 'application/json' }), name.replace(/\.\w+$/, '.json'));
     } catch (err) { toast(String(err.message || err), { kind: 'err' }); }
@@ -102,6 +108,7 @@ function imageTab(app, P) {
     row('Size', choose([[1080, '1080 (HD)'], [1440, '1440'], [2160, '2160 (4K)'], [4320, '4320 (8K)']], () => P.imgSize, (v) => { P.imgSize = v; update(); }, 'Shorter side')),
     row('Format', seg([['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['svg', 'SVG']], () => P.imgFormat, (v) => { P.imgFormat = v; update(); })),
     row('Vector', plotter),
+    row('Names', h('label.switch', null, h('input', { type: 'checkbox', role: 'switch', checked: P.names, onchange: (e) => { P.names = e.target.checked; savePrefs(P); } }), h('span.track', null, h('span.thumb')), h('span.switch-label', { text: 'Include the session and input names' }))),
     row('Settings file', h('label.switch', null, h('input', { type: 'checkbox', role: 'switch', checked: P.sidecar, onchange: (e) => { P.sidecar = e.target.checked; savePrefs(P); } }), h('span.track', null, h('span.thumb')), h('span.switch-label', { text: 'Also save a .json beside it' }))),
     info,
     h('div.btn-row', null,
@@ -110,6 +117,19 @@ function imageTab(app, P) {
 }
 
 // ---------------------------------------------------------------- video
+const previews = new Set();
+
+/** Stops a live recording and saves it (also when the dialog closes, so it never runs unseen). */
+async function stopLive(app) {
+  const rec = app.liveRec;
+  if (!rec) return;
+  app.liveRec = null;
+  try {
+    const blob = await rec.stop();
+    save(app, blob, fname('live', blob.type.includes('mp4') ? 'mp4' : 'webm'), 'live video', { seconds: rec.seconds });
+  } catch (err) { toast(String(err.message || err), { kind: 'err' }); }
+}
+
 function videoTab(app, P, sessionId) {
   const body = h('div.form');
   const mime = liveMime();
@@ -118,6 +138,7 @@ function videoTab(app, P, sessionId) {
   const liveInfo = h('p.note');
   let timer = 0;
   const paintLive = () => {
+    if (!liveBtn.isConnected && timer) { clearInterval(timer); timer = 0; } // the dialog closed
     const on = !!app.liveRec;
     liveBtn.replaceChildren(icon(on ? 'square' : 'circle-dot', 16), h('span', { text: on ? 'Stop and save' : 'Start recording' }));
     liveInfo.textContent = on ? `Recording… ${app.liveRec.seconds.toFixed(1)} s` : mime ? `Records what you see, with sound when the input has it (${mime.split(';')[0]}).` : 'This browser cannot record video.';
@@ -125,11 +146,8 @@ function videoTab(app, P, sessionId) {
   liveBtn.disabled = !mime;
   liveBtn.addEventListener('click', async () => {
     if (app.liveRec) {
-      const rec = app.liveRec;
-      app.liveRec = null;
       clearInterval(timer);
-      const blob = await rec.stop();
-      save(app, blob, fname('live', blob.type.includes('mp4') ? 'mp4' : 'webm'), 'live video', { seconds: rec.seconds });
+      await stopLive(app);
       paintLive();
       return;
     }
@@ -162,7 +180,7 @@ function videoTab(app, P, sessionId) {
   const durIn = h('input.num', { type: 'number', min: 0.2, step: 0.1, value: 10, 'aria-label': 'Length (s)' });
   startIn.addEventListener('change', () => { range.start = Math.max(0, Number(startIn.value) || 0); });
   durIn.addEventListener('change', () => { range.duration = Math.max(0.2, Number(durIn.value) || 1); });
-  recordedSeconds(sid).then((s) => {
+  recordedSeconds(sid, app).then((s) => {
     secs = s;
     if (!s) {
       recInfo.textContent = 'Nothing recorded yet. Turn on “Record signal” in the session log, let it run, then render it here at any size and frame rate, frame by frame.';
@@ -185,8 +203,9 @@ function videoTab(app, P, sessionId) {
       save(app, res.blob, fname(P.vidFormat === 'png' ? 'frames' : 'render', ext), P.vidFormat === 'png' ? 'PNG frames' : 'rendered video', { width: w, height: hh, fps: P.vidFps, frames: res.frames, seconds: res.duration });
       progText.textContent = `Done: ${res.frames} frames, ${(res.blob.size / 1e6).toFixed(1)} MB.${res.notes.length ? ` ${res.notes.join(' ')}` : ''}`;
       if (P.vidFormat === 'mp4' || P.vidFormat === 'webm') {
-        if (preview.src) URL.revokeObjectURL(preview.src);
+        if (preview.src) { URL.revokeObjectURL(preview.src); previews.delete(preview.src); }
         preview.src = URL.createObjectURL(res.blob);
+        previews.add(preview.src);
         preview.hidden = false;
       }
     } catch (err) {
@@ -244,7 +263,11 @@ function dataTab(app) {
 }
 
 // ---------------------------------------------------------------- session
-const mdEsc = (t) => String(t).replace(/[<>|`]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '|': '\\|', '`': '\\`' }[c])).replace(/\r?\n/g, ' ');
+/** Text made inert for Markdown: one line, no links, images, emphasis, HTML or table breaks. */
+const mdEsc = (t) => String(t)
+  .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ')
+  .replace(/[\\`*_{}[\]()!|~$]/g, '\\$&')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function notebook(log) {
   const s = log.session;
@@ -260,7 +283,7 @@ export function notebook(log) {
     for (const [ch, rows] of Object.entries(byCh)) {
       const col = (name) => rows.map((r) => r[3 + READING_COLUMNS.indexOf(name)]).filter((v) => Number.isFinite(v));
       const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
-      const f = mean(col('freq')), rms = mean(col('rms')), pp = Math.max(...col('pp'), -Infinity);
+      const f = mean(col('freq')), rms = mean(col('rms')), pp = col('pp').reduce((a, b) => Math.max(a, b), -Infinity);
       lines.push(`| ${ch} | ${rows.length} | ${Number.isFinite(f) ? `${f.toPrecision(5)} Hz` : '—'} | ${Number.isFinite(rms) ? `${rms.toPrecision(4)} V` : '—'} | ${Number.isFinite(pp) ? `${pp.toPrecision(4)} V` : '—'} |`);
     }
     lines.push('');
@@ -304,6 +327,10 @@ function sessionTab(app, sessionId) {
         for (const [i, c] of att.captures.entries()) {
           const n = c.n || 0;
           const chans = c.data.map((b) => new Float32Array(b));
+          if (n > 200000) { // long captures as 32-bit WAV in volts: a CSV would be hundreds of megabytes
+            files.push({ name: `captures/capture-${i + 1}.wav`, data: wav(chans, c.fs, { bits: 32 }) });
+            continue;
+          }
           const rows = [];
           for (let k = 0; k < n; k++) rows.push([Number((c.t0 + k / c.fs).toPrecision(9)), ...chans.map((x) => Number(x[k].toPrecision(7)))]);
           files.push({ name: `captures/capture-${i + 1}.csv`, data: csv(['time_s', ...c.names.map((x) => `${x}_V`)], rows) });
@@ -346,9 +373,14 @@ function presetTab(app) {
       } }, icon('folder-open', 16), h('span', { text: 'Load preset or image' })),
       h('button.btn', { type: 'button', onclick: async () => {
         try {
-          const code = await encodeShare(app.store.get());
-          const url = `${location.origin}${location.pathname}#s=${code}`;
-          await navigator.clipboard.writeText(url);
+          const link = encodeShare(app.store.get()).then((code) => `${location.origin}${location.pathname}#s=${code}`);
+          if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+            // written within the click, as Safari requires; the text follows
+            await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((u) => new Blob([u], { type: 'text/plain' })) })]);
+          } else {
+            await navigator.clipboard.writeText(await link);
+          }
+          const url = await link;
           app.session.exported('share link', `${url.length} characters`);
           toast('Copied a link that opens Spanda with these settings.', { kind: 'ok' });
         } catch (err) { toast(String(err.message || err), { kind: 'err' }); }
@@ -378,5 +410,12 @@ export function exportDialog(app, tab, sessionId) {
     { key: 'preset', label: 'Preset', icon: 'sliders-horizontal', body: () => presetTab(app) },
   ];
   const i = Math.max(0, tabs.findIndex((t) => t.key === tab));
-  return openDialog('Export', 'download', null, { tabs, tab: i });
+  return openDialog('Export', 'download', null, {
+    tabs, tab: i,
+    onClose: () => {
+      if (app.liveRec) stopLive(app);
+      for (const u of previews) URL.revokeObjectURL(u);
+      previews.clear();
+    },
+  });
 }

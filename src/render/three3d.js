@@ -206,13 +206,32 @@ export class Three3D {
   /** YT trace (t, v) pairs to world xyz along the row at depth z. */
   traceToWorld(pairs, c, out) {
     const s = this.settings, W = 10 * s.time.tdiv, pre = s.time.pos * W;
-    const n = Math.min(pairs.length / 2, out.length / 3);
-    for (let i = 0; i < n; i++) {
-      out[3 * i] = ((pairs[2 * i] + pre) / W - 0.5) * WORLD_W;
-      out[3 * i + 1] = Math.max(-2.4, Math.min(2.4, this.yOf(pairs[2 * i + 1], c)));
-      out[3 * i + 2] = 0;
+    const n = pairs.length / 2, cap = out.length / 3;
+    const put = (w, i) => {
+      out[3 * w] = ((pairs[2 * i] + pre) / W - 0.5) * WORLD_W;
+      out[3 * w + 1] = Math.max(-2.4, Math.min(2.4, this.yOf(pairs[2 * i + 1], c)));
+      out[3 * w + 2] = 0;
+    };
+    if (n <= cap) {
+      for (let i = 0; i < n; i++) put(i, i);
+      return n;
     }
-    return n;
+    // more points than a row holds (wide or HiDPI screens): keep each bucket's lowest and highest
+    // point in time order, so the whole width shows with its envelope
+    const B = Math.floor(cap / 2);
+    let w = 0;
+    for (let b = 0; b < B; b++) {
+      const i0 = Math.floor((b * n) / B), i1 = Math.max(i0 + 1, Math.floor(((b + 1) * n) / B));
+      let lo = i0, hi = i0;
+      for (let i = i0 + 1; i < i1; i++) {
+        const v = pairs[2 * i + 1];
+        if (v < pairs[2 * lo + 1]) lo = i;
+        if (v > pairs[2 * hi + 1]) hi = i;
+      }
+      put(w++, Math.min(lo, hi));
+      if (lo !== hi) put(w++, Math.max(lo, hi));
+    }
+    return w;
   }
 
   spectrumToWorld(db, binHz, out) {
@@ -319,7 +338,8 @@ export class Three3D {
     const pos = row.line.geometry.attributes.position;
     const arr = pos.array;
     const cap = arr.length / 3;
-    const vx = s.ch[s.xy.x] ? s.ch[s.xy.x].vdiv : 1, vy = s.ch[s.xy.y] ? s.ch[s.xy.y].vdiv : 1;
+    const vdivOf = (c) => (c === 4 ? s.math.vdiv : s.ch[c] ? s.ch[c].vdiv : 1);
+    const vx = vdivOf(s.xy.x), vy = vdivOf(s.xy.y);
     const step = Math.max(1, Math.floor(xy.count / 1200));
     const add = [];
     for (let i = 0; i < xy.count; i += step) {

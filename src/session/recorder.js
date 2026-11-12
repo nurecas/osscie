@@ -4,6 +4,7 @@
 import * as DB from './db.js';
 
 const MAX_RATE = 4e6;       // bytes per second kept at most (faster sources are thinned)
+const MAX_BYTES = 512e6;    // one session's recording at most (128 MB on phones), so replay and rendering fit in memory
 
 export class Recorder {
   /** @param {import('./session.js').Session} session */
@@ -15,8 +16,11 @@ export class Recorder {
   async start() {
     const est = await DB.estimate();
     const free = Number.isFinite(est.quota) ? est.quota - (est.usage || 0) : 1e9;
-    this.budget = Math.max(5e7, Math.min(1.5e9, free * 0.6));
-    this.bytes = 0;
+    const app = this.session.app;
+    const cap = app && app.caps && app.caps.mobile ? MAX_BYTES / 4 : MAX_BYTES;
+    this.bytes = this.session.meta.recBytes || 0; // earlier takes in this session count too
+    this.budget = Math.max(2e7, Math.min(cap, this.bytes + free * 0.5));
+    this.startBytes = this.bytes;
     this.blocks = 0;
     this.thinned = false;
     this.chunk = null;
@@ -29,6 +33,7 @@ export class Recorder {
   /** Copies a block before the engine takes it. */
   push(block) {
     if (!this.on) return;
+    if (this.bytes > this.budget) { this.stop('Recording stopped: it reached the size limit for one session.'); return; }
     const ch = block.data.length;
     const rate = block.fs * ch * 4;
     const keepEvery = Math.max(1, Math.ceil(rate / MAX_RATE));
@@ -40,7 +45,12 @@ export class Recorder {
     const c = this.chunk;
     if (!c || c.fs !== block.fs || c.data.length !== ch || c.gapNext || block.gap) {
       this.flush();
-      this.chunk = { t: (this.session.elapsed - this.startT) / 1000, fs: block.fs, data: block.data.map(() => []), n: 0, gap: !!(block.gap || (c && c.gapNext)) };
+      const info = this.session.app && this.session.app.sources ? this.session.app.sources.info : null;
+      this.chunk = {
+        t: this.session.elapsed / 1000, wall: Date.now(), // session time, so several takes stay in order
+        src: info ? { label: info.label, detail: info.detail || '', fs: info.fs || block.fs, channels: info.channels || ch } : null,
+        fs: block.fs, data: block.data.map(() => []), n: 0, gap: !!(block.gap || (c && c.gapNext)),
+      };
     }
     const k = this.chunk;
     block.data.forEach((d, i) => k.data[i].push(d.slice()));
@@ -59,8 +69,11 @@ export class Recorder {
       for (const p of parts) { out.set(p, o); o += p.length; }
       return out.buffer;
     });
+    const meta = this.session.meta;
+    meta.recSeconds = (meta.recSeconds || 0) + k.n / k.fs;
+    meta.recBytes = this.bytes;
     if (this.session.ok) {
-      DB.add('blobs', { sessionId: this.session.id, kind: 'rec', t: k.t, fs: k.fs, n: k.n, gap: k.gap, data }).catch((err) => {
+      DB.add('blobs', { sessionId: this.session.id, kind: 'rec', t: k.t, wall: k.wall, src: k.src, fs: k.fs, n: k.n, gap: k.gap, data }).catch((err) => {
         this.stop(`Recording stopped: storage is full (${err && err.name}).`);
       });
     }
@@ -75,13 +88,14 @@ export class Recorder {
     this.flush();
     this.on = false;
     const secs = (this.session.elapsed - this.startT) / 1000;
-    this.session.log('record', why || `Stopped recording: ${secs.toFixed(1)} s, ${(this.bytes / 1e6).toFixed(1)} MB${this.thinned ? ' (fast input thinned to fit)' : ''}`,
-      { seconds: secs, bytes: this.bytes, thinned: this.thinned });
+    const bytes = this.bytes - this.startBytes;
+    this.session.log('record', why || `Stopped recording: ${secs.toFixed(1)} s, ${(bytes / 1e6).toFixed(1)} MB${this.thinned ? ' (fast input thinned to fit)' : ''}`,
+      { seconds: secs, bytes, thinned: this.thinned });
   }
 
-  /** Recorded chunks of a session, in time order. */
+  /** Recorded chunks of a session, in the order they were recorded. */
   static async load(sessionId) {
     const blobs = await DB.bySession('blobs', sessionId);
-    return blobs.filter((b) => b.kind === 'rec').sort((a, b) => a.t - b.t);
+    return blobs.filter((b) => b.kind === 'rec').sort((a, b) => a.t - b.t); // stable: ties keep insertion order
   }
 }

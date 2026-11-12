@@ -59,7 +59,12 @@ export class App {
     this.store.state.run = true;
     this.binder = new Binder(this.store);
     this.engine = new Engine();
-    this.engine.onerror = (m) => toast(`Signal engine: ${m}`, { kind: 'err' });
+    let errAt = -Infinity;
+    this.engine.onerror = (m) => {
+      if (performance.now() - errAt < 5000) return; // one message, not one per block
+      errAt = performance.now();
+      toast(`Signal engine: ${m}`, { kind: 'err' });
+    };
     this.sources = new Sources(this);
     this.session = new Session(this);
     await this.session.open();
@@ -85,6 +90,7 @@ export class App {
     }
     if (!this.session.ok) toast('This browser is not keeping sessions (storage is unavailable), so the log lasts until you close the tab.', { kind: 'warn' });
     window.addEventListener('beforeunload', () => this.saveSettings());
+    window.addEventListener('hashchange', () => this.readShareLink()); // a share link pasted into this tab
     return this;
   }
 
@@ -153,9 +159,9 @@ export class App {
 
   loop(now) {
     requestAnimationFrame((t) => this.loop(t));
-    if (this.pulling || document.hidden || (this.renderer && this.renderer.busy)) return;
+    if (this.pulling || document.hidden) return;
     this.pulling = true;
-    this.engine.pull(Date.now()).then((frame) => {
+    this.engine.pull(performance.now()).then((frame) => {
       this.pulling = false;
       this.frame(frame, now);
     }, () => { this.pulling = false; });
@@ -184,26 +190,36 @@ export class App {
   }
 
   single() {
+    const s = this.store.get();
+    const roll = s.time.roll === 'on' || (s.time.roll === 'auto' && s.time.tdiv >= 0.1);
+    const triggered = (s.mode === 'yt' && !roll) || (s.mode === 'ring' && s.ring.lock === 'trigger') || (s.mode === '3d' && s.three.view === 'history');
+    if (!triggered) {
+      // XY, spectra, strobe and roll have no trigger to wait for: Single holds what is on screen now
+      this.store.set('run', false, 'single');
+      this.onSingleDone('Holding this moment. Press Run to go on.', 'Single capture (held)');
+      return;
+    }
     this.store.patch({ trig: { mode: 'single' }, run: true }, 'single');
     this.engine.arm();
     this.session.log('capture', 'Armed a single capture');
   }
 
-  async onSingleDone() {
+  async onSingleDone(message = 'Captured one sweep. Press Run or Single to go again.', why = 'Single capture') {
     this.store.set('run', false, 'single');
-    toast('Captured one sweep. Press Run or Single to go again.', { kind: 'ok' });
+    toast(message, { kind: 'ok' });
     const [snap, thumb] = await Promise.all([this.engine.snapshot(), this.thumbnail()]);
-    this.session.capture(snap, thumb, 'Single capture');
+    this.session.capture(snap, thumb, why);
   }
 
   /** Auto-set: scales, timebase and trigger from the signal (parts limits it, e.g. ['trig']). */
   async autoset(parts) {
-    const r = await this.engine.autoset();
+    const keepSrc = parts && parts.includes('trig') ? this.store.get('trig.src') : undefined;
+    const r = await this.engine.autoset(keepSrc);
     if (!r) { toast('No signal to set up from yet.'); return; }
     const s = this.store.get();
     const n = this.sources.info ? this.sources.info.channels || 2 : 2;
     const patch = {};
-    if (!parts || parts.includes('trig')) patch.trig = { src: r.trig.src, level: Number(r.trig.level.toPrecision(3)), ...(parts ? {} : { mode: 'auto' }) };
+    if (!parts || parts.includes('trig')) patch.trig = { src: keepSrc ?? r.trig.src, level: Number(r.trig.level.toPrecision(3)), ...(parts ? {} : { mode: 'auto' }) };
     if (!parts) {
       patch.ch = s.ch.map((c, i) => (i < n && r.ch[i] ? { vdiv: r.ch[i].vdiv, offset: Number(r.ch[i].offset.toPrecision(3)) } : {}));
       if (s.mode === 'yt' || s.mode === '3d') patch.time = { tdiv: r.tdiv };
@@ -229,11 +245,13 @@ export class App {
   clearReference() { this.scope.setReference(null); }
 
   async toggleRecording() {
+    if (this.recStarting) return; // a second click while storage is checked
     if (!this.session.rec) this.session.rec = new Recorder(this.session);
     if (this.session.rec.on) { this.session.rec.stop(); toast('Recording stopped. Render it to video from Export.'); }
     else {
       if (!this.session.ok) { toast('Recording needs browser storage, which is unavailable here.', { kind: 'err' }); return; }
-      await this.session.rec.start();
+      this.recStarting = true;
+      try { await this.session.rec.start(); } finally { this.recStarting = false; }
       toast('Recording the signal into this session.', { kind: 'ok' });
     }
   }
@@ -259,22 +277,36 @@ export class App {
     if (Object.keys(patch).length) this.store.patch(patch, 'source');
   }
 
-  /** A small JPEG of the display, taken right after the next frame is drawn. */
+  /**
+   * A small JPEG of the display, taken right after the next frame is drawn (the canvas keeps no copy).
+   * Resolves null when no frame comes within 4 s, e.g. while stopped on a slow GPU.
+   */
   thumbnail() {
     return new Promise((resolve) => {
-      this.thumbWaiters.push(resolve);
-      setTimeout(() => resolve(null), 1500);
+      const w = { resolve, taken: false };
+      this.thumbWaiters.push(w);
+      setTimeout(() => {
+        if (w.taken) return; // the frame was captured; the encoder answers
+        this.thumbWaiters = this.thumbWaiters.filter((x) => x !== w);
+        resolve(null);
+      }, 4000);
     });
   }
 
   takeThumbs() {
     const waiters = this.thumbWaiters.splice(0);
-    const src = this.store.get('mode') === '3d' ? this.ui.canvas3d : this.ui.canvas;
-    const w = 480, hgt = Math.max(1, Math.round((w * src.height) / Math.max(1, src.width)));
-    const c = document.createElement('canvas');
-    c.width = w; c.height = hgt;
-    c.getContext('2d').drawImage(src, 0, 0, w, hgt);
-    c.toBlob((b) => waiters.forEach((r) => r(b)), 'image/jpeg', 0.84);
+    for (const w of waiters) w.taken = true;
+    const done = (b) => waiters.forEach((w) => w.resolve(b));
+    try {
+      const src = this.store.get('mode') === '3d' ? this.ui.canvas3d : this.ui.canvas;
+      const w = 480, hgt = Math.max(1, Math.round((w * src.height) / Math.max(1, src.width)));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = hgt;
+      c.getContext('2d').drawImage(src, 0, 0, w, hgt);
+      c.toBlob(done, 'image/jpeg', 0.84);
+    } catch {
+      done(null);
+    }
   }
 
   /** A file dropped on the display: audio, data, or a Spanda image or preset to restore. */
@@ -295,12 +327,20 @@ export class App {
     return undefined;
   }
 
-  /** Applies untrusted preset settings: only display keys, validated by the schema. */
+  /**
+   * Applies untrusted preset settings: only display keys, validated by the schema. Settings that came
+   * from a link or a file can be undone in one click.
+   */
   applyPreset(obj, message) {
     const clean = {};
     for (const k of PRESET_KEYS) if (obj && Object.prototype.hasOwnProperty.call(obj, k)) clean[k] = obj[k];
+    const before = {};
+    for (const k of Object.keys(clean)) before[k] = structuredClone(this.store.get(k));
     this.store.patch(clean, 'preset');
-    toast(message || 'Preset applied.', { kind: 'ok' });
+    toast(message || 'Preset applied.', {
+      kind: 'ok', ms: 10000,
+      action: { label: 'Undo', run: () => { this.store.patch(before, 'preset'); toast('Settings put back.'); } },
+    });
   }
 
   async readShareLink() {

@@ -206,6 +206,9 @@ export class HantekSource {
       }
     } finally {
       try { await device.close(); } catch { /* it already restarted */ }
+      // The firmware-less scope accepts any firmware. Drop this site's permission for it, so nothing else
+      // on this origin can load code into it later; the running scope is picked separately.
+      try { if (device.forget) await device.forget(); } catch { /* not supported */ }
     }
   }
 
@@ -227,7 +230,7 @@ export class HantekSource {
     this.loopDone = this.loop();
     this.info = {
       kind: 'usb', label: prof.model, detail: 'open firmware (sigrok fx2lafw)', channels: 2, fs: this.rate(),
-      device: { vendorId: device.vendorId, productId: device.productId, serial: device.serialNumber || '' },
+      device: { vendorId: device.vendorId, productId: device.productId },
     };
     return this.info;
   }

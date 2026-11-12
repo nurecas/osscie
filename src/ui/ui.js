@@ -28,11 +28,23 @@ export class UI {
     this.drawer = drawer(app);
     root.append(this.top.el, this.stage, this.panel.el);
     document.body.append(this.drawer.el);
-    if (window.matchMedia('(max-width: 760px)').matches) this.stage.append(this.top.modebar);
+    // on phones the display modes sit on the display; the layout follows rotation and window resizes
+    const small = window.matchMedia('(max-width: 760px)');
+    const anchor = this.top.modebar.previousSibling;
+    const place = () => {
+      if (small.matches) this.stage.append(this.top.modebar);
+      else if (anchor) anchor.after(this.top.modebar);
+      this.panel.el.classList.remove('sheet-open');
+      requestAnimationFrame(() => { app.resize(); this.overlay.layout(); });
+    };
+    if (small.matches) this.stage.append(this.top.modebar);
+    small.addEventListener('change', place);
     this.stage.addEventListener('pointerdown', () => this.panel.el.classList.remove('sheet-open'));
-    this.stage.addEventListener('dragover', (e) => { e.preventDefault(); });
-    this.stage.addEventListener('drop', (e) => {
+    // files dropped anywhere on the page open in Spanda, never as a page of their own
+    window.addEventListener('dragover', (e) => { e.preventDefault(); });
+    window.addEventListener('drop', (e) => {
       e.preventDefault();
+      if (document.querySelector('dialog[open]')) return;
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f) app.openDropped(f);
     });

@@ -1,7 +1,7 @@
 // Controls bound to the settings store: segmented choices, switches, selects, 1-2-5 steppers, sliders,
 // number fields. Each control writes with store.set() and redraws itself when its path changes.
 
-import { h, icon } from './dom.js';
+import { h, icon, wheelSteps } from './dom.js';
 import { formatSI, parseSI, stepIn } from '../engine/units.js';
 
 /** Calls watchers when their store paths change. */
@@ -43,11 +43,20 @@ const nextId = (p) => `${p}-${++uid}`;
 
 /** A labelled row. */
 export function row(label, control, hint) {
-  const id = control.id || nextId('c');
-  if (!control.id && /^(INPUT|SELECT)$/.test(control.tagName)) control.id = id;
+  const direct = /^(INPUT|SELECT)$/.test(control.tagName);
+  if (direct && !control.id) control.id = nextId('c');
+  const textId = nextId('l');
+  // the visible label names the control (and the fields inside a composite control such as a stepper)
+  const named = (el) => el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')
+    || (el.labels && [...el.labels].some((l) => l.textContent.trim()));
+  if (!direct) {
+    if (!named(control)) control.setAttribute('aria-labelledby', textId);
+    for (const el of control.querySelectorAll('input, select')) if (!named(el)) el.setAttribute('aria-labelledby', textId);
+  }
+  if (hint) control.setAttribute('aria-description', hint);
   return h('div.row', null,
-    h('label.row-label', { for: control.tagName === 'INPUT' || control.tagName === 'SELECT' ? control.id : undefined }, label,
-      hint ? h('span.hint', { title: hint, 'aria-label': hint }, icon('info', 13)) : null),
+    h('label.row-label', { for: direct ? control.id : undefined }, h('span', { id: textId }, label),
+      hint ? h('span.hint', { title: hint, 'aria-hidden': 'true' }, icon('info', 13)) : null),
     control);
 }
 
@@ -59,7 +68,7 @@ export function row(label, control, hint) {
  * @param {{label?: string, small?: boolean}} [o]
  */
 export function segmented(b, path, options, o = {}) {
-  const el = h('div.seg', { role: 'group', 'aria-label': o.label || path, class: o.small ? 'small' : '' });
+  const el = h('div.seg', { role: 'group', 'aria-label': o.label, class: o.small ? 'small' : '' });
   const buttons = options.map((opt) => h('button', {
     type: 'button', title: opt.title || opt.label || '', 'aria-label': opt.title || opt.label,
     onclick: () => b.store.set(path, opt.value),
@@ -81,7 +90,7 @@ export function toggle(b, path, label, o = {}) {
 
 /** Native select (values may be numbers). */
 export function select(b, path, options, o = {}) {
-  const el = h('select', { 'aria-label': o.label || path, onchange: () => b.store.set(path, options[el.selectedIndex].value) },
+  const el = h('select', { 'aria-label': o.label, onchange: () => b.store.set(path, options[el.selectedIndex].value) },
     options.map((opt) => h('option', { text: opt.label })));
   return b.own(el, path, (v) => {
     const i = options.findIndex((opt) => opt.value === v);
@@ -105,10 +114,13 @@ export function stepper(b, path, o) {
     b.store.set(path, next);
   };
   const value = h('button.step-value', { type: 'button', title: 'Click to type a value' });
-  const input = h('input.step-input', { type: 'text', inputmode: 'decimal', 'aria-label': o.label || path, hidden: true });
+  const input = h('input.step-input', { type: 'text', inputmode: 'decimal', 'aria-label': o.label, hidden: true });
+  let cancelled = false;
   const commit = () => {
+    if (input.hidden) return;
     const raw = parseSI(input.value);
-    if (Number.isFinite(raw)) b.store.set(path, clampV(raw));
+    if (!cancelled && Number.isFinite(raw)) b.store.set(path, clampV(raw));
+    cancelled = false;
     input.hidden = true; value.hidden = false;
   };
   value.addEventListener('click', () => {
@@ -117,14 +129,15 @@ export function stepper(b, path, o) {
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') commit();
-    if (e.key === 'Escape') { input.hidden = true; value.hidden = false; }
+    if (e.key === 'Escape') { e.stopPropagation(); cancelled = true; commit(); value.focus(); }
   });
   input.addEventListener('blur', commit);
-  const el = h('div.stepper', { role: 'group', 'aria-label': o.label || path },
-    h('button.step-btn', { type: 'button', 'aria-label': `Decrease ${o.label || ''}`, onclick: () => move(-1) }, icon('minus', 15)),
+  const el = h('div.stepper', { role: 'group', 'aria-label': o.label },
+    h('button.step-btn', { type: 'button', 'aria-label': o.label ? `Decrease ${o.label}` : 'Decrease', onclick: () => move(-1) }, icon('minus', 15)),
     value, input,
-    h('button.step-btn', { type: 'button', 'aria-label': `Increase ${o.label || ''}`, onclick: () => move(1) }, icon('plus', 15)));
-  el.addEventListener('wheel', (e) => { e.preventDefault(); move(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    h('button.step-btn', { type: 'button', 'aria-label': o.label ? `Increase ${o.label}` : 'Increase', onclick: () => move(1) }, icon('plus', 15)));
+  const wheel = wheelSteps();
+  el.addEventListener('wheel', (e) => { e.preventDefault(); const d = wheel(e); if (d) move(-d); }, { passive: false });
   return b.own(el, path, (v) => { value.textContent = fmt(v); });
 }
 
@@ -149,7 +162,7 @@ export function slider(b, path, o) {
   };
   const input = h('input', {
     type: 'range', min: o.log ? 0 : o.min, max: o.log ? N : o.max, step: o.log ? 1 : o.step || 'any',
-    'aria-label': o.label || path,
+    'aria-label': o.label,
     oninput: () => b.store.set(path, fromPos(Number(input.value)), 'slider'),
   });
   const out = h('output.slider-value');
@@ -164,10 +177,11 @@ export function slider(b, path, o) {
 /** Text field for a number with SI prefixes ("1.5k", "500m"). */
 export function numberField(b, path, o = {}) {
   const fmt = o.format || ((v) => formatSI(v, o.unit || '', 4));
-  const input = h('input.num', { type: 'text', inputmode: 'decimal', 'aria-label': o.label || path });
+  const input = h('input.num', { type: 'text', inputmode: 'decimal', 'aria-label': o.label });
   const commit = () => {
     const v = parseSI(input.value);
-    if (Number.isFinite(v)) b.store.set(path, v); else input.value = fmt(b.store.get(path));
+    if (Number.isFinite(v)) b.store.set(path, v);
+    input.value = fmt(b.store.get(path)); // the value as stored, after clamping
   };
   input.addEventListener('change', commit);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { commit(); input.blur(); } });

@@ -137,7 +137,7 @@ export function spectrumDbv(samples, windowKind = 'hann', out) {
  * @param {number} [floorDb=-110]
  * @returns {{freq: number, db: number}[]}
  */
-export function findPeaks(db, binHz, count = 5, floorDb = -110) {
+export function findPeaks(db, binHz, count = 5, floorDb = -110, flatTop = false) {
   const peaks = [];
   for (let k = 2; k < db.length - 1; k++) {
     const v = db[k];
@@ -145,7 +145,8 @@ export function findPeaks(db, binHz, count = 5, floorDb = -110) {
       const a = db[k - 1], b = v, c = db[k + 1];
       const den = a - 2 * b + c;
       const p = den !== 0 ? (0.5 * (a - c)) / den : 0;
-      peaks.push({ freq: (k + p) * binHz, db: b - 0.25 * (a - c) * p });
+      // a flat-top window already reads the true level in its highest bin; the fit would overshoot
+      peaks.push({ freq: (k + p) * binHz, db: flatTop ? b : b - 0.25 * (a - c) * p });
     }
   }
   peaks.sort((x, y) => y.db - x.db);

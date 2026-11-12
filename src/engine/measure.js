@@ -41,9 +41,11 @@ export function measure(x, fs) {
       const v = x[i];
       if (v === v) hist[Math.round((v - min) * k)]++;
     }
+    // split at the mean, not the middle of min..max, so a lone spike cannot move both levels into one half
+    const split = Math.max(1, Math.min(bins - 1, Math.round((mean - min) * k)));
     let bLo = 0, bHi = bins - 1, cLo = -1, cHi = -1;
-    for (let b = 0; b < bins / 2; b++) if (hist[b] > cLo) { cLo = hist[b]; bLo = b; }
-    for (let b = bins / 2; b < bins; b++) if (hist[b] > cHi) { cHi = hist[b]; bHi = b; }
+    for (let b = 0; b < split; b++) if (hist[b] > cLo) { cLo = hist[b]; bLo = b; }
+    for (let b = split; b < bins; b++) if (hist[b] > cHi) { cHi = hist[b]; bHi = b; }
     // only trust the modes when they hold a real share of samples (square-ish signals)
     if (cLo > count * 0.05) base = min + bLo / k;
     if (cHi > count * 0.05) top = min + bHi / k;
@@ -75,11 +77,8 @@ export function measure(x, fs) {
         state = 0;
       }
     }
-    if (risings.length >= 2) {
-      period = (risings[risings.length - 1] - risings[0]) / (risings.length - 1) / fs;
-    } else if (falls.length >= 2) {
-      period = (falls[falls.length - 1] - falls[0]) / (falls.length - 1) / fs;
-    }
+    const edges = risings.length >= 2 ? risings : falls;
+    if (edges.length >= 2) period = robustPeriod(edges) / fs;
     if (period > 0) freq = 1 / period;
 
     // duty: high time over whole periods
@@ -127,6 +126,25 @@ export function measure(x, fs) {
   }
 
   return { n: count, min, max, pp, mean, rms, acrms, top, base, amp, freq, period, duty, rise, fall, risings };
+}
+
+/**
+ * Mean spacing of edge positions, ignoring spacings far from the median: a glitch adds two short
+ * intervals that would otherwise pull the frequency up. With clean edges this is (last - first) / (n - 1).
+ * @param {number[]} e edge positions in samples
+ */
+function robustPeriod(e) {
+  const d = [];
+  for (let i = 1; i < e.length; i++) d.push(e[i] - e[i - 1]);
+  const sorted = d.slice().sort((a, b) => a - b);
+  const med = sorted[sorted.length >> 1];
+  let sum = 0, n = 0, run = 0;
+  for (const x of d) {
+    if (Math.abs(x - med) <= 0.2 * med) { sum += x; n++; run = 0; } else run += x;
+    // a glitch splits one period in two: count the pair as one period when together they fit
+    if (run && Math.abs(run - med) <= 0.2 * med) { sum += run; n++; run = 0; }
+  }
+  return n ? sum / n : (e[e.length - 1] - e[0]) / (e.length - 1);
 }
 
 /**

@@ -81,7 +81,8 @@ export class Phosphor {
     });
     if (!gl) throw new Error('WebGL 2 is not available in this browser.');
     this.gl = gl;
-    this.floatOK = !!gl.getExtension('EXT_color_buffer_float');
+    // float targets keep slow decays smooth; some mobile GPUs only offer half-float ones
+    this.floatOK = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
     gl.getExtension('OES_texture_float_linear');
     this.prog = {
       beam: program(gl, S.BEAM_VS, S.BEAM_FS),
@@ -162,7 +163,8 @@ export class Phosphor {
 
   allocate() {
     const gl = this.gl;
-    for (const t of Object.values(this.tex)) if (t && !Array.isArray(t)) gl.deleteTexture(t);
+    // the waterfall texture does not depend on the canvas size: it survives resizes
+    for (const [k, t] of Object.entries(this.tex)) if (k !== 'wf' && t && !Array.isArray(t)) gl.deleteTexture(t);
     for (const t of this.tex.mips || []) gl.deleteTexture(t);
     for (const f of Object.values(this.fbo)) if (f && !Array.isArray(f)) gl.deleteFramebuffer(f);
     for (const f of this.fbo.mips || []) gl.deleteFramebuffer(f);

@@ -84,10 +84,10 @@ const channel = (on, vdiv) => obj({
   on: bool(on),
   vdiv: num(vdiv, 1e-4, 1000),
   offset: num(0, -1e4, 1e4),
-  probe: num(1, 0.001, 1000),
+  probe: oneOf(1, [1, 10, 100]),                 // the choices the panel offers, so a preset cannot hide one
   invert: bool(false),
   ac: bool(false),
-  bwl: num(0, 0, 1e9),
+  bwl: oneOf(0, [0, 20e3, 200e3, 2e6, 20e6]),
 });
 
 const demoChannel = (wave, freq, amp) => obj({

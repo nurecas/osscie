@@ -9,6 +9,8 @@ export function bindKeys(app) {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = /** @type {HTMLElement} */ (e.target);
     if (t && (t.closest('input, select, textarea, [contenteditable]') || document.querySelector('dialog[open]'))) return;
+    // Space and arrows belong to a focused button, tab or slider (keyboard use); Enter is never taken
+    if (t && t.closest && t.closest('button, a, [role=tab], [role=slider], summary') && (e.key === ' ' || e.key.startsWith('Arrow'))) return;
     const s = app.store.get();
     const ch = app.ui.activeCh ?? 0;
     let handled = true;

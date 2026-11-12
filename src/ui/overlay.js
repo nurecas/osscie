@@ -1,7 +1,7 @@
 // The layer over the display: status, scales, draggable markers (zero levels, trigger level, trigger
 // position), cursors, spectrum axes and peaks, warnings, the file transport, and display gestures.
 
-import { h, icon, clock } from './dom.js';
+import { h, icon, clock, wheelSteps } from './dom.js';
 import { formatSI, stepIn, VDIV_STEPS, TDIV_STEPS, nearestIndex } from '../engine/units.js';
 import { MATH } from '../engine/core.js';
 
@@ -117,11 +117,14 @@ export function overlay(app) {
   // ---- gestures on the display ----
   const pointers = new Map();
   let start = null;
-  let lastTap = 0;
+  let lastTap = 0, tapStart = 0;
   const activeCh = () => app.ui.activeCh ?? 0;
+  const wheel = wheelSteps();
   gesture.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const s = store.get(), dir = e.deltaY < 0 ? -1 : 1;
+    const dir = wheel(e);
+    if (!dir) return;
+    const s = store.get();
     if (s.mode === 'fft' || s.mode === 'waterfall') {
       if (e.shiftKey) store.set('fft.top', s.fft.top - dir * 5);
       else store.set('fft.range', s.fft.range + dir * 10);
@@ -143,7 +146,7 @@ export function overlay(app) {
     const now = performance.now();
     if (pointers.size === 1) {
       if (now - lastTap < 320) { app.autoset(); lastTap = 0; return; }
-      lastTap = now;
+      tapStart = now;
     }
     const pts = [...pointers.values()];
     start = {
@@ -189,6 +192,9 @@ export function overlay(app) {
     }
   });
   const end = (e) => {
+    // a quick tap without dragging can start a double tap; drags never do
+    if (pointers.size === 1 && start && !start.moved && performance.now() - tapStart < 250) lastTap = performance.now();
+    else lastTap = 0;
     pointers.delete(e.pointerId);
     gesture.classList.remove('drag');
     if (!pointers.size) start = null;
@@ -351,7 +357,7 @@ export function overlay(app) {
     lastStatus = now;
     const st = frame.status;
     let state = 'WAIT', cls = 'wait';
-    if (!st.running) { state = st.armed ? 'ARMED' : 'STOP'; cls = 'stop'; }
+    if (!st.running) { state = 'STOP'; cls = 'stop'; }
     else if (s.mode === 'yt' && st.roll) { state = 'ROLL'; cls = 'roll'; }
     else if (s.mode === 'xy' || s.mode === 'fft' || s.mode === 'waterfall' || (s.mode === 'ring' && s.ring.lock === 'strobe') || (s.mode === '3d' && s.three.view !== 'history')) { state = 'LIVE'; cls = 'trig'; }
     else if (s.trig.mode === 'single') { state = 'ARMED'; cls = 'auto'; }

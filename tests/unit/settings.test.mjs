@@ -78,3 +78,14 @@ test('store: diff reports leaf changes', () => {
   const b = { x: 1, y: { z: [1, 3] }, w: [{ q: 2 }] };
   assert.deepEqual(diff(a, b).map((c) => c.path), ['y.z', 'w.0.q']);
 });
+
+test('store: patch replaces variable-length lists whole', () => {
+  const st = new Store(SETTINGS, {});
+  st.patch({ meas: { items: ['vpp'] } });
+  assert.deepEqual(st.get('meas.items'), ['vpp']);
+  st.patch({ meas: { items: ['vpp', 'freq', 'rms', 'duty', 'rise'] } });
+  assert.deepEqual(st.get('meas.items'), ['vpp', 'freq', 'rms', 'duty', 'rise']);
+  st.patch({ ch: [{ vdiv: 0.2 }] });
+  assert.equal(st.get('ch.0.vdiv'), 0.2);
+  assert.equal(st.get('ch.1.vdiv'), defaults(SETTINGS).ch[1].vdiv, 'tuples still merge per item');
+});

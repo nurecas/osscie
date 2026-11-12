@@ -58,7 +58,8 @@ const PARSE_PREFIX = { T: 1e12, G: 1e9, M: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6
  */
 export function parseSI(text) {
   if (typeof text !== 'string') return NaN;
-  const m = text.trim().replace(/[−–]/g, '-').match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*([TGMkKmuµμnp]?)\s*[a-zA-Z/%°]*$/);
+  const m = text.trim().replace(/[−–]/g, '-')
+    .match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*([TGMkKmuµμnp]?)\s*[\p{L}/%°]*$/u);
   if (!m) return NaN;
   const base = Number(m[1]);
   const mult = m[2] ? PARSE_PREFIX[m[2]] : 1;
