@@ -15,7 +15,7 @@ export class Engine {
   }
 
   start() {
-    this.worker = new Worker(scriptURL(dspWorkerURL()), { type: DSP_WORKER_TYPE, name: 'spanda-dsp' });
+    this.worker = new Worker(scriptURL(dspWorkerURL()), { type: DSP_WORKER_TYPE, name: 'osscie-dsp' });
     if (this.cfg) this.worker.postMessage({ type: 'config', cfg: this.cfg });
     this.worker.onmessage = (e) => {
       const m = e.data;

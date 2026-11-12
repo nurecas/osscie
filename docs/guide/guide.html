@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Osscie · guide</title>
+<meta name="description" content="Osscie, an oscilloscope in your browser: how to start, connect an input, read the signal, keep a record and stay safe.">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<!-- 1 · cover -->
+<section class="page cover">
+  <div class="cover-glow"></div>
+  <header class="cover-head">
+    <svg class="mark" viewBox="0 0 30 30" aria-hidden="true"><path id="mark-path"/></svg>
+    <span class="kicker">User guide</span>
+  </header>
+  <h1 class="wordmark">Osscie</h1>
+  <p class="tagline">An oscilloscope in your browser.</p>
+  <figure class="hero"><img src="../screenshots/time.jpg" alt="Osscie showing a breathing AM wave and a ringing square"></figure>
+  <div class="highlights">
+    <div><b>Real inputs</b><span>USB oscilloscopes, microphones and audio interfaces, audio and CSV files, USB serial and Bluetooth boards.</span></div>
+    <div><b>One file</b><span>Open <code>osscie.html</code> in Chrome or Edge. Nothing to install, no account, works offline.</span></div>
+    <div><b>Every session kept</b><span>A log of inputs, settings, readings, notes and bookmarks. Export pictures, video and data.</span></div>
+    <div><b>Private</b><span>Signals, sessions and exports stay on your device. Nothing is uploaded.</span></div>
+  </div>
+  <footer class="foot"><span>Osscie 1.0 · guide</span><span>November 2026</span></footer>
+</section>
+
+<!-- 2 · start -->
+<section class="page">
+  <h2><span class="num">01</span>Start in a minute</h2>
+  <ol class="steps">
+    <li><b>Open it.</b> Double-click <code>osscie.html</code>, or open it with Chrome or Edge. It starts on a demo signal.</li>
+    <li><b>Take the tour.</b> Five short cards the first time; press <kbd>?</kbd> later for help and every key.</li>
+    <li><b>Connect something.</b> Press the input chip (1) and choose a scope, a microphone, a file or a board.</li>
+  </ol>
+  <figure class="annotated" id="screen">
+    <img src="screen.jpg" alt="The Osscie window with its parts numbered">
+    <div class="callouts"></div>
+  </figure>
+  <ol class="legend">
+    <li><b>Input</b> what is connected; press it to choose another.</li>
+    <li><b>Run, Single, Auto-set</b> stop or go, catch one sweep, let Osscie find a good view.</li>
+    <li><b>Views</b> Time, XY, Ring, Spectrum, Waterfall, 3D.</li>
+    <li><b>Session log</b> notes, bookmarks and everything that happened.</li>
+    <li><b>Export</b> pictures, video, data, the log, presets.</li>
+    <li><b>Controls</b> channels, timebase and trigger, display, measurements.</li>
+    <li><b>Status</b> triggered, auto, roll or stopped, and the sample rate.</li>
+    <li><b>Readings</b> pk-pk, frequency, RMS and more, for each channel.</li>
+  </ol>
+  <div class="tips">
+    <div><b>Lost the signal?</b><span>Double-click the display, or press <kbd>A</kbd>: auto-set finds the scales and trigger.</span></div>
+    <div><b>Restore a look</b><span>Drop a PNG exported from Osscie, or a preset file, onto the display to get its settings back.</span></div>
+    <div><b>Mark a moment</b><span>Press <kbd>B</kbd> to bookmark it with a picture, <kbd>N</kbd> to write a note in the session log.</span></div>
+  </div>
+  <footer class="foot"><span>Osscie · guide</span><span>2</span></footer>
+</section>
+
+<!-- 3 · inputs -->
+<section class="page">
+  <h2><span class="num">02</span>Connect an input</h2>
+  <table class="grid">
+    <thead><tr><th>Input</th><th>What it takes</th><th>Works in</th></tr></thead>
+    <tbody>
+      <tr><td>USB oscilloscope</td><td>Hantek 6022BE, 6022BL, SainSmart DDS120, up to 48 MS/s</td><td>Chrome, Edge (Windows, macOS, Linux, ChromeOS, Android)</td></tr>
+      <tr><td>Microphone or audio interface</td><td>Built-in mic, USB or USB-C interface, headset adapter</td><td>Every browser, iPhone and iPad included</td></tr>
+      <tr><td>Audio file</td><td>WAV, MP3, FLAC, OGG; oscilloscope music draws in XY</td><td>Every browser</td></tr>
+      <tr><td>Tab audio</td><td>The sound of another tab</td><td>Chrome, Edge on computers</td></tr>
+      <tr><td>USB serial board</td><td>Raspberry Pi Pico, Arduino, ESP32 (sketches included)</td><td>Chrome, Edge; Firefox 151+</td></tr>
+      <tr><td>Bluetooth board</td><td>ESP32 or nRF52 with the Nordic UART service</td><td>Chrome, Edge (Windows, macOS, Android)</td></tr>
+      <tr><td>Data file</td><td>CSV from a scope or logger: time column and up to 4 channels</td><td>Every browser</td></tr>
+    </tbody>
+  </table>
+
+  <h3>USB oscilloscopes</h3>
+  <p>Osscie loads the open-source fx2lafw firmware (from the sigrok project) into the scope's memory, checked first
+  against its fingerprint. The scope restarts and the browser asks you to <b>select it a second time</b>. Nothing is
+  written to the scope permanently, so this happens each time you plug it in.</p>
+  <div class="cols">
+    <div class="box">
+      <h4>Windows, once</h4>
+      <ol>
+        <li>Install <b>Zadig</b> (zadig.akeo.ie) and plug in the scope.</li>
+        <li>Options → List All Devices. Pick the scope (USB ID <code>04B4 6022</code>; the BL is <code>04B4 602A</code>), choose <b>WinUSB</b>, press Install or Replace Driver.</li>
+        <li>Connect in Osscie. The scope restarts as <b>fx2lafw</b> (<code>1D50 608E</code>).</li>
+        <li>In Zadig pick that device, install WinUSB again, then select it in Osscie. Windows remembers both.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h4>macOS</h4>
+      <p>Nothing to install.</p>
+      <h4>Linux</h4>
+      <p>Allow your user to reach the scope with a udev rule. Help → Inputs and setup has it ready to copy.</p>
+      <h4>Ranges</h4>
+      <p>About ±5 V with a ×1 probe, ±50 V with ×10: set the channel's probe to match. <b>Calibrate zero</b> with the probes grounded for accurate DC levels.</p>
+    </div>
+  </div>
+  <h3>Your own boards</h3>
+  <p>Any microcontroller can stream to Osscie over USB serial or Bluetooth: plain text lines like the Arduino Serial
+  Plotter's (<code>1.23,4.56</code>), or Osscie's binary frames for speed. Sketches for Arduino Uno, Raspberry Pi
+  Pico and ESP32 come with the project. The input picker says what works in your browser, with a setup guide for
+  each input.</p>
+  <footer class="foot"><span>Osscie · guide</span><span>3</span></footer>
+</section>
+
+<!-- 4 · read -->
+<section class="page">
+  <h2><span class="num">03</span>Read the signal</h2>
+  <div class="cols">
+    <div>
+      <h3>On the display</h3>
+      <table class="keys">
+        <tr><td><kbd>Scroll</kbd></td><td>time per division</td></tr>
+        <tr><td><kbd>Shift</kbd> + <kbd>scroll</kbd></td><td>volts per division</td></tr>
+        <tr><td><kbd>Drag</kbd></td><td>sideways: trigger point; up and down: the channel</td></tr>
+        <tr><td><kbd>Double-click</kbd></td><td>auto-set</td></tr>
+        <tr><td><kbd>Pinch</kbd></td><td>on a touch screen: time across, volts up and down</td></tr>
+        <tr><td>Coloured tabs</td><td>drag a channel's zero (left), the trigger level (right) or position (top)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Keys</h3>
+      <table class="keys">
+        <tr><td><kbd>Space</kbd></td><td>run or stop</td></tr>
+        <tr><td><kbd>S</kbd> · <kbd>A</kbd></td><td>single capture · auto-set</td></tr>
+        <tr><td><kbd>1</kbd>–<kbd>4</kbd> · <kbd>M</kbd></td><td>channel on or off · next view</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>↑</kbd> <kbd>↓</kbd></td><td>time · volts per division</td></tr>
+        <tr><td><kbd>C</kbd> · <kbd>B</kbd> · <kbd>N</kbd></td><td>cursors · bookmark · note</td></tr>
+        <tr><td><kbd>L</kbd> · <kbd>E</kbd> · <kbd>?</kbd></td><td>session log · export · help</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="lead">The trigger holds a repeating signal still: Osscie finds where it crosses a level on a rising or falling
+  edge, with noise rejection and holdoff. <b>Auto</b> keeps drawing without a trigger, <b>Normal</b> waits for one,
+  <b>Single</b> catches one sweep and stops. Twelve readings (pk-pk, max, min, mean, RMS, AC RMS, amplitude,
+  frequency, period, duty, rise and fall) and the phase between channels update ten times a second; choose which to
+  show under Measure.</p>
+
+  <h3>Six ways to look</h3>
+  <div class="views">
+    <figure><img src="../screenshots/grading.jpg" alt=""><figcaption><b>Time</b> the classic view; intensity grading shows rare paths cold and common ones hot.</figcaption></figure>
+    <figure><img src="../screenshots/xy-art.jpg" alt=""><figcaption><b>XY</b> CH1 against CH2: phase, Lissajous figures, oscilloscope art and music.</figcaption></figure>
+    <figure><img src="../screenshots/spectrum.jpg" alt=""><figcaption><b>Spectrum</b> frequency content with peak readings.</figcaption></figure>
+    <figure><img src="../screenshots/waterfall.jpg" alt=""><figcaption><b>Waterfall</b> the spectrum over time.</figcaption></figure>
+    <figure><img src="../screenshots/3d-history.jpg" alt=""><figcaption><b>3D</b> recent sweeps in depth, with sparks.</figcaption></figure>
+    <figure><img src="../screenshots/3d-spectrum.jpg" alt=""><figcaption><b>3D spectrum</b> mountains of the spectrum over time.</figcaption></figure>
+  </div>
+  <p class="note">Ring (each cycle around a circle, or a strobe-tuner) and an XY tunnel in 3D complete the set.</p>
+  <footer class="foot"><span>Osscie · guide</span><span>4</span></footer>
+</section>
+
+<!-- 5 · record -->
+<section class="page">
+  <h2><span class="num">04</span>Keep a record</h2>
+  <div class="cols wide-left">
+    <figure class="shot"><img src="../screenshots/session.jpg" alt="The session log"></figure>
+    <div>
+      <p>Every visit is a <b>session</b>. Its log keeps the inputs, each settings change, readings every second,
+      warnings, your <b>notes</b> (<kbd>N</kbd>) and <b>bookmarks</b> with a picture of the display (<kbd>B</kbd>).</p>
+      <p><b>Record signal</b> in the log keeps the raw samples too, to replay later or render as video.</p>
+      <p>Past sessions stay in this browser until you delete them; sessions where nothing was kept clear themselves after two weeks.</p>
+    </div>
+  </div>
+  <h3>Export</h3>
+  <table class="grid">
+    <tbody>
+      <tr><td>Image</td><td>PNG, JPEG, WebP or SVG, up to 8K, with scales and readings or as pure glow. A PNG carries its settings inside: drop it back onto Osscie to restore them. SVG can be plain strokes for a pen plotter.</td></tr>
+      <tr><td>Video</td><td>Record live with sound, or render a recording frame by frame to MP4 or WebM (with the signal as sound), GIF or PNG frames, up to 4K at 24, 30 or 60 frames a second.</td></tr>
+      <tr><td>Data</td><td>The samples behind the display as CSV, WAV (32-bit, in volts) or JSON.</td></tr>
+      <tr><td>Session log</td><td>Everything as a ZIP (log, readings, a readable notebook, captures, pictures), or the notebook (Markdown), readings (CSV) or log (JSON) alone.</td></tr>
+      <tr><td>Preset</td><td>The display settings as a file, or as a link that opens Osscie set up the same way.</td></tr>
+    </tbody>
+  </table>
+  <figure class="shot zoom"><img src="../screenshots/export.jpg" alt="The export dialog"></figure>
+  <footer class="foot"><span>Osscie · guide</span><span>5</span></footer>
+</section>
+
+<!-- 6 · good to know -->
+<section class="page">
+  <h2><span class="num">05</span>Good to know</h2>
+  <div class="cols phone-row">
+    <div class="phones">
+      <img src="../screenshots/phone.jpg" alt="Osscie on a phone">
+      <img src="../screenshots/phone-controls.jpg" alt="The controls on a phone">
+    </div>
+    <div>
+      <h3>On phones and tablets</h3>
+      <p>The controls open as a sheet from the bottom. Pinch for time and volts, drag to move, double-tap for auto-set.
+      Android with Chrome reaches everything (USB with an OTG adapter). iPhone and iPad take audio inputs, files and the
+      demo; Apple's browsers cannot reach USB or Bluetooth devices.</p>
+      <h3>Safety</h3>
+      <p class="warn"><b>Never measure mains</b> or anything connected to it. USB scopes and audio inputs share ground
+      with your computer, so a ground clip on the wrong point can short a circuit through it.</p>
+      <p>Stay inside the input range: about ±5 V for the Hantek 6022 with a ×1 probe, about ±1 V for line inputs, 0 to
+      3.3 V for most microcontroller pins. A battery-powered laptop is safer when you are unsure about grounds.</p>
+      <h3>Privacy</h3>
+      <p>Nothing is uploaded and nothing is tracked. Settings and sessions live in this browser's storage; delete them
+      from the session log. Images can leave out the session and input names.</p>
+    </div>
+  </div>
+  <h3>If something does not work</h3>
+  <dl class="faq">
+    <dt>The scope does not appear</dt><dd>Use Chrome or Edge. On Windows install WinUSB with Zadig for both USB IDs; on Linux add the udev rule. Close other scope software.</dd>
+    <dt>It asks for the scope a second time</dt><dd>That is expected: the firmware has just started and the scope came back under a new ID.</dd>
+    <dt>The microphone shows nothing</dt><dd>Allow the microphone in the address bar and check the input in Controls. Audio inputs show changes, not steady voltages.</dd>
+    <dt>The display stutters</dt><dd>Turn on hardware acceleration in the browser's settings, close heavy tabs, or lower bloom and persistence in Display.</dd>
+    <dt>A Bluetooth board is not found</dt><dd>Use Chrome or Edge; on a Mac allow the browser under Privacy → Bluetooth. If it still refuses from a file on disk, use a hosted copy.</dd>
+  </dl>
+  <p class="credits">Osscie includes three.js, mp4-muxer, webm-muxer and gifenc (MIT), Lucide icons (ISC), the Inter, JetBrains Mono
+  and Montserrat Alternates fonts (SIL OFL) and sigrok's fx2lafw firmware (GPL-2.0-or-later). Their licences are at the end of
+  <code>osscie.html</code>.</p>
+  <footer class="foot"><span>Osscie · guide</span><span>6</span></footer>
+</section>
+
+<script>
+// the brand mark: a 3:2 Lissajous figure, as in the app
+let d = '';
+for (let i = 0; i <= 160; i++) {
+  const t = (i / 160) * 2 * Math.PI;
+  d += `${i ? 'L' : 'M'}${(15 + 11.5 * Math.sin(3 * t + Math.PI / 2)).toFixed(2)} ${(15 + 11.5 * Math.sin(2 * t)).toFixed(2)}`;
+}
+document.getElementById('mark-path').setAttribute('d', d);
+</script>
+</body>
+</html>

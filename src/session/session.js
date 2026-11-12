@@ -227,7 +227,7 @@ export class Session {
     if (id === this.id) {
       await this.flush();
       return {
-        format: 'spanda-session', version: 1, app: `Spanda ${this.app.version}`,
+        format: 'osscie-session', version: 1, app: `Osscie ${this.app.version}`,
         session: { ...this.meta, ended: this.meta.ended || null, exportedAt: Date.now() },
         settingsAtStart: this.settingsAtStart, settingsNow: this.app.store.snapshot(),
         source: this.app.sources.info || null,
@@ -241,7 +241,7 @@ export class Session {
     const blobs = await DB.bySession('blobs', id);
     const rows = blobs.filter((b) => b.kind === 'readings').flatMap((b) => b.rows);
     return {
-      format: 'spanda-session', version: 1, app: `Spanda ${meta.version}`, session: { ...meta, exportedAt: Date.now() },
+      format: 'osscie-session', version: 1, app: `Osscie ${meta.version}`, session: { ...meta, exportedAt: Date.now() },
       entries, readings: { columns: ['t', 'wall', 'channel', ...READING_COLUMNS], rows },
     };
   }

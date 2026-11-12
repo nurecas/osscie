@@ -1,14 +1,14 @@
 # Firmware for DIY scope probes
 
-Sketches that stream the [Spanda protocol](../docs/PROTOCOL.md):
+Sketches that stream the [Osscie protocol](../docs/PROTOCOL.md):
 
 | Folder | Board | Link | Rate |
 |---|---|---|---|
-| `arduino-uno` | Arduino Uno or Nano | USB serial at 1 000 000 baud | 2 × 9.6 kS/s, 10-bit |
-| `pico` | Raspberry Pi Pico or Pico 2 (Arduino-Pico core) | native USB serial | 2 × 100 kS/s, 12-bit |
-| `esp32-ble` | ESP32 (Arduino-ESP32 3.x) | Bluetooth LE, Nordic UART | 2 × 2 kS/s, 12-bit |
+| `osscie_uno` | Arduino Uno or Nano | USB serial at 1 000 000 baud | 2 × 9.6 kS/s, 10-bit |
+| `osscie_pico` | Raspberry Pi Pico or Pico 2 (Arduino-Pico core) | native USB serial | 2 × 100 kS/s, 12-bit |
+| `osscie_esp32_ble` | ESP32 (Arduino-ESP32 3.x) | Bluetooth LE, Nordic UART | 2 × 2 kS/s, 12-bit |
 
-Open the sketch in the Arduino IDE, pick the board and upload. In Spanda choose **USB serial** (or **Bluetooth**)
+Open the sketch in the Arduino IDE, pick the board and upload. In Osscie choose **USB serial** (or **Bluetooth**)
 and select the board.
 
 These sketches follow the documented protocol, but they have not been run on hardware in this repository's

@@ -1,6 +1,6 @@
 {
-  "name": "Spanda · web oscilloscope",
-  "short_name": "Spanda",
+  "name": "Osscie · web oscilloscope",
+  "short_name": "Osscie",
   "description": "An oscilloscope in your browser, with a phosphor glow. USB scopes, audio interfaces, serial and Bluetooth devices. Nothing is uploaded.",
   "id": "./",
   "start_url": "./",

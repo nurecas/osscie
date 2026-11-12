@@ -21,7 +21,7 @@ import { serviceWorkerURL } from './assets.js';
 import { shouldWelcome, tour } from '../ui/tour.js';
 
 export const VERSION = '1.0.0';
-const SETTINGS_STORE = 'spanda.settings.v1';
+const SETTINGS_STORE = 'osscie.settings.v1';
 
 /** Settings a demo preset resets before applying its own view. */
 const BASE_VIEW = {
@@ -316,7 +316,7 @@ export class App {
     }
   }
 
-  /** A file dropped on the display: audio, data, or a Spanda image or preset to restore. */
+  /** A file dropped on the display: audio, data, or a Osscie image or preset to restore. */
   async openDropped(file) {
     const name = file.name.toLowerCase();
     if (file.type.startsWith('audio/') || /\.(wav|mp3|flac|ogg|oga|m4a|aac|opus)$/.test(name)) return this.sources.connect('file', { file });
@@ -325,12 +325,12 @@ export class App {
       const { readSettingsFromFile } = await import('../export/presets.js');
       try {
         const settings = await readSettingsFromFile(file);
-        if (!settings) { toast('That file holds no Spanda settings.'); return undefined; }
+        if (!settings) { toast('That file holds no Osscie settings.'); return undefined; }
         this.applyPreset(settings, `Settings restored from ${file.name}`);
       } catch (err) { toast(String(err.message || err), { kind: 'err' }); }
       return undefined;
     }
-    toast('Drop an audio file, a CSV, or a Spanda image or preset.');
+    toast('Drop an audio file, a CSV, or a Osscie image or preset.');
     return undefined;
   }
 

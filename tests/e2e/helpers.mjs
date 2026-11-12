@@ -14,7 +14,7 @@ try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_m
 export const { chromium, devices } = pw;
 
 export const ROOT = resolve(new URL('../..', import.meta.url).pathname);
-export const TMP = mkdtempSync(join(tmpdir(), 'spanda-e2e-'));
+export const TMP = mkdtempSync(join(tmpdir(), 'osscie-e2e-'));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
@@ -50,8 +50,8 @@ export async function launch() {
 
 const MOCKS = readFileSync(new URL('./mocks.js', import.meta.url), 'utf8');
 
-/** The page under test: the multi-file site (default) or the single file (SPANDA_PAGE=/spanda.html). */
-export const APP = process.env.SPANDA_PAGE || '/';
+/** The page under test: the multi-file site (default) or the single file (OSSCIE_PAGE=/osscie.html). */
+export const APP = process.env.OSSCIE_PAGE || '/';
 
 /**
  * A page with the simulated devices, collecting console errors, page errors and CSP violations.
@@ -62,7 +62,7 @@ export const APP = process.env.SPANDA_PAGE || '/';
  */
 export async function openApp(browser, url, ctxOpts = {}, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 }, acceptDownloads: true, ...ctxOpts });
-  if (!opts.welcome) await ctx.addInitScript(() => { try { localStorage.setItem('spanda.welcome.v1', 'seen in tests'); } catch { /* file pages */ } });
+  if (!opts.welcome) await ctx.addInitScript(() => { try { localStorage.setItem('osscie.welcome.v1', 'seen in tests'); } catch { /* file pages */ } });
   await ctx.addInitScript(() => {
     window.__csp = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
@@ -75,7 +75,7 @@ export async function openApp(browser, url, ctxOpts = {}, opts = {}) {
   });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   await page.goto(url);
-  await page.waitForFunction(() => window.spanda && window.spanda.sources && window.spanda.sources.state === 'live', null, { timeout: 30000 });
+  await page.waitForFunction(() => window.osscie && window.osscie.sources && window.osscie.sources.state === 'live', null, { timeout: 30000 });
   await page.waitForTimeout(800);
   return { ctx, page, errors };
 }
@@ -99,7 +99,7 @@ export async function displayBrightness(page) {
 
 function brightnessOnce(page) {
   return page.evaluate(async () => {
-    const blob = await window.spanda.thumbnail();
+    const blob = await window.osscie.thumbnail();
     if (!blob) return null;
     const bmp = await createImageBitmap(blob);
     const c = document.createElement('canvas');
@@ -124,14 +124,14 @@ export function until(page, fn, arg, timeout = 30000) {
 
 /** The newest measurements of a channel. */
 export function meas(page, c) {
-  return page.evaluate((c) => (window.spanda.lastMeas && window.spanda.lastMeas.ch[c]) || null, c);
+  return page.evaluate((c) => (window.osscie.lastMeas && window.osscie.lastMeas.ch[c]) || null, c);
 }
 
 /** Closes dialogs, the session drawer and the phone sheet, and moves focus to the display. */
 export async function reset(page) {
   await page.evaluate(() => {
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-    const ui = window.spanda.ui;
+    const ui = window.osscie.ui;
     if (ui.drawer.isOpen()) ui.drawer.close();
     ui.panel.el.classList.remove('sheet-open');
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();

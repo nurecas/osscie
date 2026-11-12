@@ -54,7 +54,7 @@ export function topbar(app) {
   const helpBtn = h('button.btn.icon-only.ghost.hide-small', { type: 'button', title: 'Help and setup (?)', 'aria-label': 'Help', onclick: () => app.ui.openHelp() }, icon('circle-help'));
 
   const el = h('header.topbar', null,
-    h('div.brand', null, brandMark(), h('span.brand-name', { text: 'Spanda' }), h('span.brand-sub.hide-medium', { text: 'oscilloscope' })),
+    h('div.brand', null, brandMark(), h('span.brand-name', { text: 'Osscie' }), h('span.brand-sub.hide-medium', { text: 'oscilloscope' })),
     chip,
     h('div.top-group', null, run, single, auto),
     h('div.spacer'),

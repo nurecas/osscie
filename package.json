@@ -1,7 +1,7 @@
 {
-  "name": "spanda",
+  "name": "osscie",
   "version": "1.0.0",
-  "description": "Spanda: a web oscilloscope that runs on GitHub Pages",
+  "description": "Osscie: a web oscilloscope that runs on GitHub Pages",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -15,7 +15,8 @@
     "build:sw": "node tools/build-sw.mjs",
     "build:single": "node tools/build-single.mjs",
     "build": "node tools/build-sw.mjs && node tools/build-single.mjs",
-    "test:e2e:single": "SPANDA_PAGE=/spanda.html node --test --test-concurrency=1 tests/e2e/app.test.mjs"
+    "test:e2e:single": "OSSCIE_PAGE=/osscie.html node --test --test-concurrency=1 tests/e2e/app.test.mjs",
+    "build:guide": "node tools/build-guide.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.2"

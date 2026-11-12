@@ -1,4 +1,4 @@
-// Presets: JSON files, share links, and settings read back from Spanda images and session files.
+// Presets: JSON files, share links, and settings read back from Osscie images and session files.
 // Everything read here is untrusted; the app applies it through the settings schema.
 
 import { PRESET_KEYS } from '../app/schema.js';
@@ -8,7 +8,7 @@ import { pngReadText, deflateRaw, inflateRaw, base64url, fromBase64url, utf8, fr
 export function presetOf(settings) {
   const out = {};
   for (const k of PRESET_KEYS) out[k] = settings[k];
-  return { format: 'spanda-preset', version: 1, settings: out };
+  return { format: 'osscie-preset', version: 1, settings: out };
 }
 
 /** Compact share-link payload: deflated JSON in base64url. */
@@ -34,14 +34,14 @@ export async function readSettingsFromFile(file) {
   const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   if (head[0] === 0x89 && head[1] === 0x50) {
     const texts = pngReadText(new Uint8Array(await file.arrayBuffer()), 512 * 1024);
-    if (!texts.spanda) return null;
-    const obj = JSON.parse(texts.spanda);
+    if (!texts.osscie) return null;
+    const obj = JSON.parse(texts.osscie);
     return obj && obj.settings && typeof obj.settings === 'object' ? obj.settings : null;
   }
   if (file.size > 32 * 1024 * 1024) throw new Error('That JSON file is too large.');
   const obj = JSON.parse(await file.text());
   if (!obj || typeof obj !== 'object') return null;
-  if (obj.format === 'spanda-preset' || obj.format === 'spanda-image') return obj.settings || null;
-  if (obj.format === 'spanda-session') return obj.settingsNow || obj.settingsAtStart || null;
+  if (obj.format === 'osscie-preset' || obj.format === 'osscie-image') return obj.settings || null;
+  if (obj.format === 'osscie-session') return obj.settingsNow || obj.settingsAtStart || null;
   return null;
 }

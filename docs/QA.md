@@ -1,13 +1,13 @@
 # Testing and QA
 
-How Spanda is tested, what the tests cover, what still needs real hardware, and the results of the last run.
+How Osscie is tested, what the tests cover, what still needs real hardware, and the results of the last run.
 
 ## Run the tests
 
 ```bash
 npm run test:unit      # Node's test runner: engine, protocols, formats, settings validation (about 1 s)
 npm run test:e2e       # headless Chromium with simulated devices, plus screenshots (about 15 min on a CPU-only machine)
-npm run test:e2e:single  # the same browser tests against the single file, spanda.html
+npm run test:e2e:single  # the same browser tests against the single file, osscie.html
 npm run lint           # ESLint, including the ban on HTML-string sinks and eval
 ```
 
@@ -20,9 +20,9 @@ GitHub Pages would, and run the real app; nothing is stubbed except the hardware
 |---|---|
 | `engine.test.mjs` | SI formatting, parsing and 1-2-5 steps; the FFT against a direct DFT and the dBV level of a 1 V sine; the ring buffer; the edge trigger (sub-sample crossings, hysteresis, holdoff, gaps); measurements of a sine, a square, edges and phase; Lanczos reconstruction; the acquisition core: stable sweeps centred on the trigger, min/max decimation, roll mode, auto free-run, single capture, XY, ring, spectra, math, averaging, snapshot, auto-set, and no sweeps across gaps |
 | `settings.test.mjs` | Schema defaults; hostile input (prototype-pollution keys, HTML in values, wrong types, out-of-range numbers, unknown keys) coerced, clamped or dropped; dotted paths; the store's set, patch, replace, change lists and diff |
-| `protocols.test.mjs` | CRC-16 check value; Spanda binary frames across arbitrary chunking; corruption, garbage and sequence gaps; plotter text with an estimated rate; Hantek tables, byte decoding with clipping flags, firmware steps and the SHA-256 of the shipped firmware |
+| `protocols.test.mjs` | CRC-16 check value; Osscie binary frames across arbitrary chunking; corruption, garbage and sequence gaps; plotter text with an estimated rate; Hantek tables, byte decoding with clipping flags, firmware steps and the SHA-256 of the shipped firmware |
 | `formats.test.mjs` | CRC-32; PNG text chunks written and read back, and a hostile PNG; ZIP read by Python's zipfile, stored and deflated, with safe names; WAV in float and 16-bit; CSV escaping and formula neutralising; base64url and deflate round trips with the inflate size limit |
-| `site.test.mjs` | `sw.js` matches the shipped files (hashes and cache name); `spanda.html` is what the sources build; every page has a strict CSP with Trusted Types; the single file's policy allows exactly its one inline script and style, by hash |
+| `site.test.mjs` | `sw.js` matches the shipped files (hashes and cache name); `osscie.html` is what the sources build; every page has a strict CSP with Trusted Types; the single file's policy allows exactly its one inline script and style, by hash |
 
 The engine file also holds a regression test for each bug the independent review found: Stop and Single freeze
 the exported data, every mode holds its picture while stopped, auto mode free-runs when every trigger window holds
@@ -38,7 +38,7 @@ to fail on the code before the fix.
 - **WebUSB:** a Hantek 6022BE that starts without firmware (USB ID 04B4:6022), records the firmware upload,
   restarts as fx2lafw (1D50:608E, bcdDevice 0x0001) and then streams interleaved bytes of a 1 kHz, ±2 V sine on CH1
   and a 250 Hz square on CH2, scaled by the gain the app selects.
-- **Web Serial:** a Raspberry Pi Pico sending Spanda frames (u16, two channels, 50 kS/s, a 2 kHz sine and a
+- **Web Serial:** a Raspberry Pi Pico sending Osscie frames (u16, two channels, 50 kS/s, a 2 kHz sine and a
   triangle), split at random points across reads, or plotter text lines (`volts:2.5,temp:21`).
 - **Web Bluetooth:** an ESP32 with the Nordic UART service sending text lines in 20-byte notifications.
 - The device names contain HTML (`<img onerror=…>`, `<script>`, `<b onmouseover=…>`) to prove they are shown as text.
@@ -74,8 +74,8 @@ Chromium's fake camera and microphone stand in for audio input.
 | Persistence | Settings survive a reload; the previous session and its recording are listed |
 | Phone | Pixel 7 emulation: no sideways scroll, the mode bar sits on the display, the controls open as a bottom sheet and close with a tap on the display |
 
-The same tests run against the single file over HTTP (`SPANDA_PAGE=/spanda.html`), except the checks of the
-multi-file site's offline list. `single.test.mjs` opens `spanda.html` from disk (`file://`), as someone would after
+The same tests run against the single file over HTTP (`OSSCIE_PAGE=/osscie.html`), except the checks of the
+multi-file site's offline list. `single.test.mjs` opens `osscie.html` from disk (`file://`), as someone would after
 downloading it: the display and worker, the microphone through the audio worklet, the USB scope with the firmware
 carried inside the file, the 3D view, a PNG export and settings kept across a reload.
 
@@ -98,23 +98,23 @@ The simulations follow the protocols from their sources, but these were not run 
 1. Chrome on Windows: Zadig both IDs, connect the 6022BE, probe the calibration output (1 kHz square), check
    Pk-pk and frequency, change the range and the sample rate, run Calibrate zero with the probes grounded.
 2. The same on macOS (no driver) and Linux (udev rule from the setup guide).
-3. Flash `firmware/pico` and connect over USB serial; then `firmware/esp32-ble` over Bluetooth.
+3. Flash `firmware/osscie_pico` and connect over USB serial; then `firmware/osscie_esp32_ble` over Bluetooth.
 4. Safari on iPhone: microphone, an audio file, the demo, installing to the home screen, offline after one visit.
 5. Export a 4K PNG and drop it back onto the page; render a 10 s MP4 from a recording and play it in another app.
 
 ## Results
 
-Last run on 12 November 2026, in headless Chromium (Playwright) on Linux with SwiftShader, and Node 22:
+Last run on 12 November 2026, after the rename to Osscie, in headless Chromium (Playwright) on Linux with SwiftShader, and Node 22:
 
 | Suite | Result |
 |---|---|
 | Unit tests (`tests/unit`) | 50 passed |
 | Browser tests, multi-file site (`app.test.mjs`) | 31 passed |
-| Browser tests, single file over HTTP (`SPANDA_PAGE=/spanda.html`) | 29 passed (the site-only checks do not apply); the video test passed on a rerun after its download wait was raised |
+| Browser tests, single file over HTTP (`OSSCIE_PAGE=/osscie.html`) | 29 passed before the rename to Osscie (the site-only checks do not apply); not re-run since |
 | Single file opened from disk (`single.test.mjs`) | 1 passed |
 | Screenshots (`screens.test.mjs`) | 2 passed, 16 pictures in `docs/screenshots/` |
 | ESLint | clean |
-| `sw.js` and `spanda.html` against the sources | current |
+| `sw.js` and `osscie.html` against the sources | current |
 
 SwiftShader draws on the CPU, so this machine shows a few frames a second and reading the canvas back can take
 seconds. Tests that depend on drawing wait by polling, with generous limits; waits that proved too short on a run

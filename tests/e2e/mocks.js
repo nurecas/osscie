@@ -150,7 +150,7 @@
     removeEventListener(t, f) { handlers.delete(f); },
   };
   const device = {
-    name: 'Spanda <b onmouseover=alert(1)>ESP32</b>',
+    name: 'Osscie <b onmouseover=alert(1)>ESP32</b>',
     gatt: {
       connected: false,
       async connect() { this.connected = true; return { async getPrimaryService() { return { async getCharacteristic() { return characteristic; } }; } }; },

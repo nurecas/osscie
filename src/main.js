@@ -6,10 +6,10 @@ const root = document.getElementById('app');
 const framed = (() => { try { return window.top !== window.self; } catch { return true; } })();
 const app = new App(root);
 // exposed for debugging and the end-to-end tests; holds no secrets
-window.spanda = app;
-// Spanda asks for devices and keeps your sessions: it only runs as a page of its own, never inside
+window.osscie = app;
+// Osscie asks for devices and keeps your sessions: it only runs as a page of its own, never inside
 // another site's frame, where clicks could be steered (clickjacking)
-const started = framed ? Promise.reject(new Error('Spanda opens in its own tab. Open it directly at its address.')) : app.start();
+const started = framed ? Promise.reject(new Error('Osscie opens in its own tab. Open it directly at its address.')) : app.start();
 started.catch((err) => {
   const boot = document.getElementById('boot');
   if (boot) boot.remove();
@@ -17,7 +17,7 @@ started.catch((err) => {
   box.className = 'hint-card';
   box.style.position = 'fixed';
   const title = document.createElement('div');
-  title.textContent = 'Spanda could not start';
+  title.textContent = 'Osscie could not start';
   title.style.fontWeight = '600';
   title.style.color = 'var(--text)';
   title.style.marginBottom = '8px';

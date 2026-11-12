@@ -6,7 +6,7 @@ import { captureWorkletURL } from '../app/assets.js';
 /** Builds an AudioContext with the capture worklet, delivering scaled blocks to onBlock. */
 async function captureGraph(ctx, channels, onSamples) {
   await ctx.audioWorklet.addModule(scriptURL(captureWorkletURL()));
-  const node = new AudioWorkletNode(ctx, 'spanda-capture', {
+  const node = new AudioWorkletNode(ctx, 'osscie-capture', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
     channelCount: channels, channelCountMode: 'explicit', channelInterpretation: 'discrete',
     processorOptions: { channels, block: ctx.sampleRate > 96000 ? 2048 : 1024 },

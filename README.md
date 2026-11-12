@@ -1,15 +1,15 @@
-# Spanda · web oscilloscope
+# Osscie · web oscilloscope
 
-**Spanda** (Sanskrit: vibration, pulse) is an oscilloscope that runs in the browser, with a physically based
+**Osscie** is an oscilloscope that runs in the browser, with a physically based
 phosphor glow. It reads USB oscilloscopes, audio interfaces, microphones, audio files, USB serial and Bluetooth
 boards, keeps a log of every session, and exports images, video, data and the log itself.
 Nothing is uploaded: signals, sessions and exports stay on your device.
 
-![Spanda showing a breathing AM wave and a ringing square](docs/screenshots/time.jpg)
+![Osscie showing a breathing AM wave and a ringing square](docs/screenshots/time.jpg)
 
 ## Quick start
 
-1. **Get [`spanda.html`](spanda.html)**, one file of about 1.2 MB (on GitHub, open it and press the download
+1. **Get [`osscie.html`](osscie.html)**, one file of about 1.2 MB (on GitHub, open it and press the download
    button). Open it in **Chrome or Edge**: nothing to install, no internet needed. Or use the hosted copy once
    GitHub Pages is on.
 2. A short **tour** opens the first time. **?** opens help at any time.
@@ -17,6 +17,8 @@ Nothing is uploaded: signals, sessions and exports stay on your device.
    USB serial or Bluetooth board. A USB scope on Windows needs a one-time driver step ([below](#usb-oscilloscopes)).
 4. **Scroll** on the display for time, **Shift + scroll** for volts, **double-click** for auto-set.
    **Export** saves pictures, video, data and the session log.
+
+A six-page guide to share or print: [docs/Osscie-guide.pdf](docs/Osscie-guide.pdf).
 
 ## What it does
 
@@ -29,7 +31,7 @@ Nothing is uploaded: signals, sessions and exports stay on your device.
   follows how long the beam stays. Persistence, bloom and six phosphor palettes.
 - **Session log:** inputs, every settings change, readings each second, warnings, notes, bookmarks with
   pictures, captures and exports, stored in the browser. Optional raw recording for replay and render-later video.
-- **Exports:** PNG (the settings embedded inside; drop it back onto Spanda to restore them), JPEG, WebP, SVG
+- **Exports:** PNG (the settings embedded inside; drop it back onto Osscie to restore them), JPEG, WebP, SVG
   (also for pen plotters), up to 8K; live video with sound; frame-perfect MP4 or WebM with audio, GIF or PNG
   frames from a recording; CSV, WAV and JSON data; the session as JSON, CSV, a Markdown notebook or a ZIP;
   presets as files or share links.
@@ -61,17 +63,17 @@ On a phone the controls open as a bottom sheet: [screenshot](docs/screenshots/ph
 
 ### USB oscilloscopes
 
-Spanda loads sigrok's open-source **fx2lafw** firmware into the scope's memory (checked against its SHA-256 first),
+Osscie loads sigrok's open-source **fx2lafw** firmware into the scope's memory (checked against its SHA-256 first),
 the scope restarts, and you select it a second time. Nothing is written to the scope permanently.
 
 - **Windows:** install the WinUSB driver with [Zadig](https://zadig.akeo.ie) for USB ID `04B4 6022` (BL: `04B4 602A`),
-  connect in Spanda, then install WinUSB again for the restarted scope, `1D50 608E`. Windows remembers both.
+  connect in Osscie, then install WinUSB again for the restarted scope, `1D50 608E`. Windows remembers both.
 - **macOS:** nothing to install.
 - **Linux:** a udev rule for those IDs (the in-app setup guide has it ready to copy).
 
 ### Your own hardware
 
-Any microcontroller can stream to Spanda with the [Spanda protocol](docs/PROTOCOL.md) (binary frames with a CRC,
+Any microcontroller can stream to Osscie with the [Osscie protocol](docs/PROTOCOL.md) (binary frames with a CRC,
 or Arduino-plotter-style text). Sketches for Arduino Uno, Raspberry Pi Pico and ESP32 Bluetooth are in
 [`firmware/`](firmware/README.md).
 
@@ -79,7 +81,7 @@ or Arduino-plotter-style text). Sketches for Arduino Uno, Raspberry Pi Pico and 
 
 ## One file or the full site
 
-`spanda.html` is the whole app in one file: scripts, styles, fonts, the signal worker and the USB scope firmware
+`osscie.html` is the whole app in one file: scripts, styles, fonts, the signal worker and the USB scope firmware
 are inside. Open it from disk or upload it to any web server. Opened from disk in Chrome or Edge, the USB scope,
 USB serial boards, audio inputs and files all work (Bluetooth was not tested that way; if it refuses, use a hosted
 copy). Compared with the full site it cannot be installed as an app, and like any page opened from disk it shares
@@ -96,7 +98,7 @@ The repository is the site; there is no build step.
 1. Settings → Pages → *Build and deployment* → Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**.
 2. Pages needs a public repository on the free plan (or a paid plan for a private one).
 3. The site appears at `https://<user>.github.io/<repo>/` (or under your custom domain).
-4. For the best isolation give Spanda an origin of its own: a custom domain, or an account or organization that
+4. For the best isolation give Osscie an origin of its own: a custom domain, or an account or organization that
    hosts nothing else. Pages sites of one account share storage and device permissions
    ([docs/SECURITY.md](docs/SECURITY.md)).
 
@@ -107,16 +109,17 @@ npm install            # esbuild, for the single-file build
 npm run serve          # http://localhost:8080 (any static server works)
 npm run test:unit      # Node: engine, protocols, formats, settings validation, both builds current
 npm run test:e2e       # Playwright + headless Chromium: the app with simulated devices
-npm run build          # after changing the sources: refresh sw.js and spanda.html
+npm run build          # after changing the sources: refresh sw.js and osscie.html
+npm run build:guide    # after new screenshots: rebuild docs/Osscie-guide.pdf
 ```
 
 The site itself needs no build step: it is plain ES modules in `src/engine` (signal processing in a worker),
 `src/render` (WebGL2 phosphor and the three.js view), `src/sources` (inputs), `src/session`, `src/export`, `src/ui`
-and `src/app`. `tools/build-single.mjs` bundles them with esbuild into `spanda.html`.
+and `src/app`. `tools/build-single.mjs` bundles them with esbuild into `osscie.html`.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md) and [docs/QA.md](docs/QA.md).
 
 ## Licences
 
-Spanda is MIT licensed (see `LICENSE`). It ships three.js, mp4-muxer, webm-muxer and gifenc (MIT), Lucide icons
+Osscie is MIT licensed (see `LICENSE`). It ships three.js, mp4-muxer, webm-muxer and gifenc (MIT), Lucide icons
 (ISC), the Inter, JetBrains Mono and Montserrat Alternates fonts (SIL OFL) and sigrok's fx2lafw firmware
 (GPL-2.0-or-later); details in [vendor/LICENSES.md](vendor/LICENSES.md).

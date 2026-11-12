@@ -30,8 +30,8 @@ if (src.includes('__FILES__') || src.includes('__VERSION__')) throw new Error('t
 if (process.argv.includes('--check')) {
   const current = readFileSync(join(root, 'sw.js'), 'utf8');
   if (current !== src) { console.error('sw.js is out of date: run node tools/build-sw.mjs'); process.exit(1); }
-  console.log(`sw.js is current (spanda-${version})`);
+  console.log(`sw.js is current (osscie-${version})`);
 } else {
   writeFileSync(join(root, 'sw.js'), src);
-  console.log(`sw.js: ${files.length} files, cache spanda-${version}`);
+  console.log(`sw.js: ${files.length} files, cache osscie-${version}`);
 }

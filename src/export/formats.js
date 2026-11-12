@@ -1,4 +1,4 @@
-// File formats written by Spanda: PNG text chunks, ZIP, WAV, CSV, base64url and deflate helpers.
+// File formats written by Osscie: PNG text chunks, ZIP, WAV, CSV, base64url and deflate helpers.
 // Pure code (TextEncoder, CompressionStream where available), unit-tested in Node.
 
 const enc = new TextEncoder();

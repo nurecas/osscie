@@ -1,6 +1,6 @@
-// Spanda two-channel stream for Arduino Uno / Nano (ATmega328P, 16 MHz).
-// Samples A0 and A1 alternately at 19.2 kHz in total (9.6 kHz per channel, 10-bit) and sends Spanda binary
-// frames at 1,000,000 baud. Set the source's baud rate to 1000000 in Spanda.
+// Osscie two-channel stream for Arduino Uno / Nano (ATmega328P, 16 MHz).
+// Samples A0 and A1 alternately at 19.2 kHz in total (9.6 kHz per channel, 10-bit) and sends Osscie binary
+// frames at 1,000,000 baud. Set the source's baud rate to 1000000 in Osscie.
 // Inputs take 0..5 V only: use a divider and clamp diodes for anything else, and never mains.
 
 #include <avr/interrupt.h>

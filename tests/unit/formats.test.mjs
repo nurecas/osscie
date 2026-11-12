@@ -8,7 +8,7 @@ import { crc32, pngAddText, pngReadText, zip, wav, csv, csvCell, base64url, from
 
 // a 1x1 PNG
 const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
-const dir = mkdtempSync(join(tmpdir(), 'spanda-'));
+const dir = mkdtempSync(join(tmpdir(), 'osscie-'));
 const py = (code, ...args) => execFileSync('python3', ['-I', '-c', code, ...args], { encoding: 'utf8' }).trim();
 
 test('crc32 check value', () => {
@@ -16,11 +16,11 @@ test('crc32 check value', () => {
 });
 
 test('png: text chunks round-trip and stay a valid PNG', () => {
-  const json = JSON.stringify({ format: 'spanda-image', note: 'ūnicode ✓' });
-  const out = pngAddText(PNG, { spanda: json, Software: 'Spanda 1.0.0' });
+  const json = JSON.stringify({ format: 'osscie-image', note: 'ūnicode ✓' });
+  const out = pngAddText(PNG, { osscie: json, Software: 'Osscie 1.0.0' });
   const t = pngReadText(out);
-  assert.equal(t.spanda, json);
-  assert.equal(t.Software, 'Spanda 1.0.0');
+  assert.equal(t.osscie, json);
+  assert.equal(t.Software, 'Osscie 1.0.0');
   const f = join(dir, 'a.png');
   writeFileSync(f, out);
   // Python's zlib/struct check of every chunk CRC
@@ -45,7 +45,7 @@ test('png: a hostile PNG cannot crash the reader', () => {
 });
 
 test('zip: readable by Python zipfile, stored and deflated, safe names', async () => {
-  const big = 'spanda '.repeat(5000);
+  const big = 'osscie '.repeat(5000);
   const z = await zip([
     { name: 'session.json', data: '{"a":1}' },
     { name: 'notes/notebook.md', data: big },

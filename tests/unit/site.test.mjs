@@ -17,7 +17,7 @@ test('every page carries a strict content security policy with Trusted Types', (
     const m = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/);
     assert.ok(m, `${page} has a CSP`);
     const csp = m[1];
-    for (const d of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "require-trusted-types-for 'script'", 'trusted-types spanda']) {
+    for (const d of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "require-trusted-types-for 'script'", 'trusted-types osscie']) {
       assert.ok(csp.includes(d), `${page}: ${d}`);
     }
     assert.ok(!/unsafe-|data:|\*/.test(csp), `${page}: no unsafe sources, data: or wildcards`);
@@ -25,17 +25,17 @@ test('every page carries a strict content security policy with Trusted Types', (
   }
 });
 
-test('spanda.html is built from the current sources (run node tools/build-single.mjs after changes)', () => {
+test('osscie.html is built from the current sources (run node tools/build-single.mjs after changes)', () => {
   const out = execFileSync(process.execPath, [`${root}tools/build-single.mjs`, '--check'], { encoding: 'utf8' });
   assert.match(out, /current/);
 });
 
-test('spanda.html allows exactly its own inline script and style', async () => {
+test('osscie.html allows exactly its own inline script and style', async () => {
   const { createHash } = await import('node:crypto');
-  const html = readFileSync(`${root}spanda.html`, 'utf8');
+  const html = readFileSync(`${root}osscie.html`, 'utf8');
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.ok(!/unsafe-|\*/.test(csp), 'no unsafe sources or wildcards');
-  for (const d of ["default-src 'none'", "object-src 'none'", "base-uri 'none'", "require-trusted-types-for 'script'", 'trusted-types spanda']) {
+  for (const d of ["default-src 'none'", "object-src 'none'", "base-uri 'none'", "require-trusted-types-for 'script'", 'trusted-types osscie']) {
     assert.ok(csp.includes(d), d);
   }
   const hash = (t) => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`;

@@ -176,7 +176,7 @@ export function panel(app) {
       row('Text rate', numberField(b, `${p}.textRate`, { unit: 'S/s' }), '0 estimates the rate from how fast lines arrive'),
       row('Text scale', numberField(b, `${p}.scale`, { unit: 'V' }), 'Volts per unit for text values'),
       stats,
-      h('p.note', null, 'Stream format: ', h('a', { href: 'docs/PROTOCOL.md', target: '_blank', rel: 'noopener', text: 'Spanda protocol' }), '. Firmware for Arduino, Pico and ESP32 is in the repository.'),
+      h('p.note', null, 'Stream format: ', h('a', { href: 'docs/PROTOCOL.md', target: '_blank', rel: 'noopener', text: 'Osscie protocol' }), '. Firmware for Arduino, Pico and ESP32 is in the repository.'),
     ];
   }
 

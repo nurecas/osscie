@@ -1,5 +1,5 @@
-// Spanda Bluetooth stream for ESP32 (Arduino-ESP32 core 3.x). Advertises the Nordic UART service as
-// "Spanda ESP32" and sends two channels (GPIO 34 and 35, 12-bit) at 2 kS/s each as Spanda binary frames.
+// Osscie Bluetooth stream for ESP32 (Arduino-ESP32 core 3.x). Advertises the Nordic UART service as
+// "Osscie ESP32" and sends two channels (GPIO 34 and 35, 12-bit) at 2 kS/s each as Osscie binary frames.
 // Inputs take 0..3.3 V only: use a divider and clamp diodes for anything else, and never mains.
 
 #include <BLEDevice.h>
@@ -35,7 +35,7 @@ static uint16_t crc16(const uint8_t *p, size_t n, uint16_t crc = 0xFFFF) {
 
 void setup() {
   analogReadResolution(12);
-  BLEDevice::init("Spanda ESP32");
+  BLEDevice::init("Osscie ESP32");
   BLEDevice::setMTU(247);
   BLEServer *server = BLEDevice::createServer();
   server->setCallbacks(new Callbacks());
@@ -60,7 +60,7 @@ void sendFrame() {
   memcpy(&frame[20], samples, N * CHANNELS * 2);
   uint16_t crc = crc16(frame + 2, 18 + N * CHANNELS * 2);
   frame[sizeof(frame) - 2] = crc & 0xFF; frame[sizeof(frame) - 1] = crc >> 8;
-  // notifications carry at most MTU - 3 bytes; Spanda reassembles split frames
+  // notifications carry at most MTU - 3 bytes; Osscie reassembles split frames
   for (size_t off = 0; off < sizeof(frame); off += 180) {
     size_t len = min((size_t)180, sizeof(frame) - off);
     tx->setValue(frame + off, len);

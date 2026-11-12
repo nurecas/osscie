@@ -48,14 +48,14 @@ export function drawLabels(ctx, W, H, o) {
   ctx.save();
   // top-left: source and time
   const when = o.when || new Date();
-  const src = o.info ? `${o.info.label}${o.info.fs ? ` · ${formatSI(o.info.fs, 'S/s')}` : ''}` : 'Spanda';
+  const src = o.info ? `${o.info.label}${o.info.fs ? ` · ${formatSI(o.info.fs, 'S/s')}` : ''}` : 'Osscie';
   pill(ctx, g.x + gap, g.y + gap + size * 1.75, `${src} · ${when.toLocaleString()}`, '#cfc7bc', size);
   // top-right: wordmark
   ctx.font = `600 ${Math.round(size * 1.35)}px "Montserrat Alternates", Inter, sans-serif`;
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = pal.accent;
   ctx.shadowColor = pal.accent; ctx.shadowBlur = 10 * k;
-  const mark = 'Spanda';
+  const mark = 'Osscie';
   ctx.fillText(mark, g.x + g.w - gap - ctx.measureText(mark).width, g.y + gap + size * 1.4);
   ctx.shadowBlur = 0;
   // bottom-left: channel scales

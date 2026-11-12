@@ -1,6 +1,6 @@
-// Spanda two-channel stream for Raspberry Pi Pico / Pico 2 (Arduino-Pico core by Earle Philhower).
+// Osscie two-channel stream for Raspberry Pi Pico / Pico 2 (Arduino-Pico core by Earle Philhower).
 // The ADC runs free in round-robin over GP26 (ADC0) and GP27 (ADC1), 12-bit, filled by DMA. Frames go out
-// over native USB, so the baud rate setting in Spanda does not matter.
+// over native USB, so the baud rate setting in Osscie does not matter.
 // Inputs take 0..3.3 V only: use a divider and clamp diodes for anything else, and never mains.
 
 #include <hardware/adc.h>

@@ -1,7 +1,7 @@
 // IndexedDB storage for sessions: session records, log entries and binary blobs (thumbnails, captures,
 // readings, recordings).
 
-const NAME = 'spanda';
+const NAME = 'osscie';
 const VERSION = 1;
 let dbp = null;
 

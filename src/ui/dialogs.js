@@ -56,8 +56,8 @@ const INPUTS = [
   { kind: 'audio', icon: 'mic', title: 'Microphone or audio interface', text: 'Any input this device has: the built-in mic, a USB-C or USB audio interface, a headset adapter.', guide: 'audio' },
   { kind: 'file', icon: 'file-music', title: 'Audio file', text: 'WAV, MP3, FLAC or OGG. Oscilloscope music draws pictures in XY.' },
   { kind: 'tab', icon: 'monitor-speaker', title: 'Tab or system audio', text: 'The sound of another tab, such as a music video. Choose a tab and share its audio.' },
-  { kind: 'usb', icon: 'usb', title: 'USB oscilloscope', text: 'Hantek 6022BE and 6022BL, SainSmart DDS120: up to 48 MS/s. Spanda loads the open sigrok firmware into the scope.', guide: 'usb' },
-  { kind: 'serial', icon: 'cpu', title: 'USB serial board', text: 'Raspberry Pi Pico, Arduino or ESP32 streaming Spanda frames or plotter-style text.', guide: 'diy' },
+  { kind: 'usb', icon: 'usb', title: 'USB oscilloscope', text: 'Hantek 6022BE and 6022BL, SainSmart DDS120: up to 48 MS/s. Osscie loads the open sigrok firmware into the scope.', guide: 'usb' },
+  { kind: 'serial', icon: 'cpu', title: 'USB serial board', text: 'Raspberry Pi Pico, Arduino or ESP32 streaming Osscie frames or plotter-style text.', guide: 'diy' },
   { kind: 'ble', icon: 'bluetooth', title: 'Bluetooth', text: 'ESP32 or nRF52 boards with the Nordic UART service, for slow sensors without a cable.', guide: 'diy' },
   { kind: 'data', icon: 'file-spreadsheet', title: 'Data file', text: 'CSV from another scope or a logger: an optional time column and up to four channels.' },
 ];
@@ -118,7 +118,7 @@ function startTab(app, close) {
   const key = (k, d) => [h('span', null, h('kbd', { text: k })), h('span', { text: d })];
   return h('div.prose', null,
     h('div.btn-row', null, h('button.btn.small', { type: 'button', onclick: () => { close(); tour(); } }, icon('sparkles', 15), h('span', { text: 'Take the tour' }))),
-    p('Spanda is an oscilloscope in your browser. It opens on a demo; press ', h('b', { text: 'Choose an input' }), ' (the chip at the top left) to connect something real.'),
+    p('Osscie is an oscilloscope in your browser. It opens on a demo; press ', h('b', { text: 'Choose an input' }), ' (the chip at the top left) to connect something real.'),
     h('h3', { text: 'On the display' }),
     h('ul', null,
       li('Scroll to change the time per division; hold Shift to change volts per division.'),
@@ -140,13 +140,13 @@ function startTab(app, close) {
       li(h('b', { text: 'Spectrum and Waterfall: ' }), 'frequency content, now and over time.'),
       li(h('b', { text: '3D: ' }), 'recent sweeps in depth, spectrum mountains, or an XY tunnel through time.')),
     h('h3', { text: 'Sessions' }),
-    p('Every session is logged: inputs, settings, readings each second, warnings, your notes and every export. Open the log with the notebook button. Exported images carry their settings inside; drop one back onto Spanda to restore them.'));
+    p('Every session is logged: inputs, settings, readings each second, warnings, your notes and every export. Open the log with the notebook button. Exported images carry their settings inside; drop one back onto Osscie to restore them.'));
 }
 
 function inputsTab(app, focus) {
   const os = app.caps.os;
   const udev = [
-    '# /etc/udev/rules.d/60-spanda.rules',
+    '# /etc/udev/rules.d/60-osscie.rules',
     'SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="6022", MODE="0660", TAG+="uaccess"',
     'SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="602a", MODE="0660", TAG+="uaccess"',
     'SUBSYSTEM=="usb", ATTR{idVendor}=="8102", ATTR{idProduct}=="8102", MODE="0660", TAG+="uaccess"',
@@ -154,13 +154,13 @@ function inputsTab(app, focus) {
   ].join('\n');
   const body = h('div.prose', null,
     h('h3#guide-usb', { text: 'USB oscilloscope (Hantek 6022BE, 6022BL, SainSmart DDS120)' }),
-    p('Use Chrome or Edge on Windows, macOS, Linux, ChromeOS or Android (with a USB OTG adapter). Spanda uploads sigrok\'s open-source fx2lafw firmware into the scope\'s memory; the scope then restarts and you select it a second time. Nothing is written to the scope permanently.'),
+    p('Use Chrome or Edge on Windows, macOS, Linux, ChromeOS or Android (with a USB OTG adapter). Osscie uploads sigrok\'s open-source fx2lafw firmware into the scope\'s memory; the scope then restarts and you select it a second time. Nothing is written to the scope permanently.'),
     h('p', null, h('b', { text: 'Windows (once): ' }), 'browsers can only talk to devices that use the WinUSB driver.'),
     h('ol', null,
       li('Install Zadig (zadig.akeo.ie) and plug in the scope.'),
       li('In Zadig choose Options → List All Devices, pick the scope (USB ID 04B4 6022, or 04B4 602A for the BL), select WinUSB and press Install or Replace Driver.'),
-      li('Connect the scope in Spanda: it loads the firmware and restarts as “fx2lafw” (USB ID 1D50 608E).'),
-      li('In Zadig pick that new device, install WinUSB again, then select it in Spanda. Windows remembers both from then on.')),
+      li('Connect the scope in Osscie: it loads the firmware and restarts as “fx2lafw” (USB ID 1D50 608E).'),
+      li('In Zadig pick that new device, install WinUSB again, then select it in Osscie. Windows remembers both from then on.')),
     p('This replaces Hantek\'s own driver for that scope (OpenHantek6022 and sigrok PulseView use WinUSB too). To go back, uninstall the device in Device Manager.'),
     h('p', null, h('b', { text: 'macOS: ' }), 'nothing to install.'),
     h('p', null, h('b', { text: 'Linux: ' }), 'give your user access with a udev rule, then reload rules and replug:'),
@@ -173,7 +173,7 @@ function inputsTab(app, focus) {
       li('Calibrate: feed a sine of known amplitude and set “full scale” until Pk-pk reads right.'),
       li('Line inputs take about ±1 V, microphone inputs far less. Probe circuits only through an attenuator, and never anything connected to mains.')),
     h('h3#guide-diy', { text: 'USB serial and Bluetooth boards' }),
-    p('Any board can stream to Spanda: binary frames for speed, or simple text lines like the Arduino Serial Plotter. The format is in ', h('a', { href: 'docs/PROTOCOL.md', target: '_blank', rel: 'noopener', text: 'docs/PROTOCOL.md' }), ', and ready sketches for Arduino Uno, Raspberry Pi Pico and ESP32 Bluetooth are in the ', h('a', { href: 'firmware/README.md', target: '_blank', rel: 'noopener', text: 'firmware folder' }), '.'),
+    p('Any board can stream to Osscie: binary frames for speed, or simple text lines like the Arduino Serial Plotter. The format is in ', h('a', { href: 'docs/PROTOCOL.md', target: '_blank', rel: 'noopener', text: 'docs/PROTOCOL.md' }), ', and ready sketches for Arduino Uno, Raspberry Pi Pico and ESP32 Bluetooth are in the ', h('a', { href: 'firmware/README.md', target: '_blank', rel: 'noopener', text: 'firmware folder' }), '.'),
     h('ul', null,
       li('USB serial works in Chrome and Edge on computers, Chrome 148+ on Android and Firefox 151+ on computers. Windows and macOS need no driver for the Pico or ESP32-S3; CH340 boards may need the maker\'s driver.'),
       li(os === 'linux' ? h('span', null, 'On Linux add yourself to the serial group: ', code('sudo usermod -aG dialout $USER'), ', then log in again.') : 'On Linux, add yourself to the dialout group for serial ports.'),
@@ -198,7 +198,7 @@ function safetyTab() {
 
 function aboutTab(app) {
   return h('div.prose', null,
-    p(h('b', { text: 'Spanda' }), ' (Sanskrit: vibration, pulse) is a web oscilloscope. It runs entirely in your browser.'),
+    p(h('b', { text: 'Osscie' }), ' is a web oscilloscope. It runs entirely in your browser.'),
     h('h3', { text: 'Privacy' }),
     h('ul', null,
       li('Nothing is uploaded. Signals, sessions and exports stay on this device.'),

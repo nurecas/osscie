@@ -95,7 +95,7 @@ export class BleSource {
     if (!('bluetooth' in navigator)) throw new Error('This browser cannot use Bluetooth devices.');
     const s = this.getSettings();
     this.device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [NUS] }, { namePrefix: 'Spanda' }], optionalServices: [NUS],
+      filters: [{ services: [NUS] }, { namePrefix: 'Osscie' }], optionalServices: [NUS],
     });
     this.parser = new StreamParser({ format: s.format, textRate: s.textRate, scale: s.scale });
     this.onGone = () => onEvent({ type: 'disconnected', message: 'The Bluetooth device disconnected.' });
@@ -130,7 +130,7 @@ export class BleSource {
 
 // ---------------------------------------------------------------- USB scope (Hantek 6022 family)
 
-const CAL_KEY = 'spanda.hantek.zero.v1';
+const CAL_KEY = 'osscie.hantek.zero.v1';
 
 function loadZero(model) {
   try {

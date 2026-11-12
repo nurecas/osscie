@@ -1,6 +1,6 @@
 # Security
 
-Spanda is a static web app: there is no server code, no account and no network traffic beyond loading the site
+Osscie is a static web app: there is no server code, no account and no network traffic beyond loading the site
 itself. Signals, sessions and exports stay in the browser. This page describes what the app defends against, how,
 what an independent review found, and what remains.
 
@@ -19,7 +19,7 @@ what an independent review found, and what remains.
 - **Content Security Policy** (a meta tag, since GitHub Pages cannot send headers): scripts, styles, fonts and
   connections from the site only; no inline script, no `eval`, no plugins, no `<base>`, no form posts; images and
   media also from `blob:` (pictures in the session log, video previews).
-- **Trusted Types** are required. The only policy, `spanda`, allows exactly three script URLs: the DSP worker, the
+- **Trusted Types** are required. The only policy, `osscie`, allows exactly three script URLs: the DSP worker, the
   audio worklet and the service worker. The code has no HTML sinks; ESLint bans `innerHTML`, `outerHTML`,
   `insertAdjacentHTML`, `document.write`, `srcdoc`, `eval` and `new Function`.
 - **DOM built from nodes and text only** (`src/ui/dom.js`): untrusted text such as device names, file names and
@@ -36,7 +36,7 @@ what an independent review found, and what remains.
   2 MB buffer, 4,096-character lines, a work budget for checking frames, and a rule that a new sample rate or channel
   count must repeat before it is taken.
 - **Firmware integrity:** each fx2lafw file is checked against its SHA-256 before upload, and the upload goes to the
-  scope's RAM only. Afterwards Spanda tells the browser to forget the firmware-less scope, so nothing else on the
+  scope's RAM only. Afterwards Osscie tells the browser to forget the firmware-less scope, so nothing else on the
   origin can load code into it without asking the user again.
 - **Offline cache integrity:** the service worker records the SHA-256 of every file it caches and serves a cached
   file only if it still matches; it fills its cache straight from the network, and it serves only its own cache. A
@@ -55,7 +55,7 @@ what an independent review found, and what remains.
 
 ## The single file
 
-`spanda.html` carries the app inline, so its policy differs from the site's in three ways, each as narrow as the
+`osscie.html` carries the app inline, so its policy differs from the site's in three ways, each as narrow as the
 file allows. Its one script and one style are allowed by their SHA-256 hashes (still no `unsafe-inline`). The
 signal worker runs from a `blob:` URL and the audio worklet from a `data:` URL, because a page opened from disk has
 no origin to load them from; Trusted Types still admit only those two exact URLs. There is no service worker. Like
@@ -69,7 +69,7 @@ for security, two for correctness. The security findings and what was done:
 
 | Finding | Severity | Status |
 |---|---|---|
-| Other sites on the shared `github.io` origin can reach Spanda's storage, offline cache and device permissions | Medium | Mitigated: hash-checked cache, own cache only, firmware-less scope forgotten after upload. The full fix is a dedicated origin (below) |
+| Other sites on the shared `github.io` origin can reach Osscie's storage, offline cache and device permissions | Medium | Mitigated: hash-checked cache, own cache only, firmware-less scope forgotten after upload. The full fix is a dedicated origin (below) |
 | Share links and presets could set probe and bandwidth values the controls cannot show | Low | Fixed: only the controls' choices are valid; Undo after every link or file preset |
 | Offline cache could serve other pages as the app, keep old files after a deploy, or be stale in the repo | Low | Fixed: app page only, network-fresh install, hash checks, test for a stale `sw.js` |
 | A CSV with nanosecond steps could freeze the tab | Low | Fixed: playback rate and block size capped, smaller file limit, leaner parser |
@@ -88,7 +88,7 @@ fixed; the engine fixes have regression tests and the interface fixes are covere
 
 - **Use a dedicated origin.** On `<user>.github.io/<repo>/`, every other Pages site of that account shares the origin
   and with it localStorage, IndexedDB, the cache and the device permissions a user has granted. A custom domain for
-  the Pages site, or an account or organization that hosts nothing else, gives Spanda an origin of its own.
+  the Pages site, or an account or organization that hosts nothing else, gives Osscie an origin of its own.
 - GitHub Pages serves HTTPS, which the device APIs require. Keep "Enforce HTTPS" on.
 - Pages serves the whole repository, including `docs/`, `tests/` and `tools/`. They hold no secrets; the developer
   pages in `tools/dev/` carry the same policy as the app.
@@ -97,8 +97,8 @@ fixed; the engine fixes have regression tests and the interface fixes are covere
 
 - A meta-tag CSP cannot be as strict as a header (no `frame-ancestors`, no reporting); the framing guard covers the
   first.
-- While a tab is shared for its sound, the browser also captures its picture; Spanda does not use or store it.
-- The Bluetooth sketch in `firmware/esp32-ble` uses the open Nordic UART service, without pairing.
+- While a tab is shared for its sound, the browser also captures its picture; Osscie does not use or store it.
+- The Bluetooth sketch in `firmware/osscie_esp32_ble` uses the open Nordic UART service, without pairing.
 - Everything here was tested with simulated devices; see `docs/QA.md` for what still needs real hardware.
 
 ## Reporting a problem

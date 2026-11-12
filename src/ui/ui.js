@@ -40,7 +40,7 @@ export class UI {
     if (small.matches) this.stage.append(this.top.modebar);
     small.addEventListener('change', place);
     this.stage.addEventListener('pointerdown', () => this.panel.el.classList.remove('sheet-open'));
-    // files dropped anywhere on the page open in Spanda, never as a page of their own
+    // files dropped anywhere on the page open in Osscie, never as a page of their own
     window.addEventListener('dragover', (e) => { e.preventDefault(); });
     window.addEventListener('drop', (e) => {
       e.preventDefault();

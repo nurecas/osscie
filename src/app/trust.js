@@ -1,6 +1,6 @@
 // The one Trusted Types policy: exactly the app's own scripts (the DSP worker, the audio worklet and the
 // service worker, wherever assets.js says they are). The page's CSP allows only this policy
-// (trusted-types spanda); no HTML sinks are used.
+// (trusted-types osscie); no HTML sinks are used.
 
 import { dspWorkerURL, captureWorkletURL, serviceWorkerURL } from './assets.js';
 
@@ -15,7 +15,7 @@ function check(input) {
 
 let policy = null;
 const tt = /** @type {any} */ (globalThis).trustedTypes;
-if (tt && tt.createPolicy) policy = tt.createPolicy('spanda', { createScriptURL: check });
+if (tt && tt.createPolicy) policy = tt.createPolicy('osscie', { createScriptURL: check });
 
 /**
  * A script URL the page may load (a TrustedScriptURL where Trusted Types are enforced).

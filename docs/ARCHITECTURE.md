@@ -1,6 +1,6 @@
-# Spanda: architecture and UX
+# Osscie: architecture and UX
 
-Spanda (Sanskrit: vibration, pulse) is a web oscilloscope that runs as a static site on GitHub Pages.
+Osscie is a web oscilloscope that runs as a static site on GitHub Pages.
 Nothing is uploaded: signals, sessions and exports stay in the browser.
 
 ## Principles
@@ -13,7 +13,7 @@ Nothing is uploaded: signals, sessions and exports stay in the browser.
 3. **Every session is a record.** The app keeps a timeline of what happened and exports it, with the settings
    behind every image and video saved beside it.
 4. **No build step, no server.** Plain ES modules served as they are; vendored libraries are local files. The
-   same sources also bundle into one file, `spanda.html`, for people who want a single download (below).
+   same sources also bundle into one file, `osscie.html`, for people who want a single download (below).
 
 ## Inputs
 
@@ -26,11 +26,11 @@ Nothing is uploaded: signals, sessions and exports stay in the browser.
 | USB scope | Hantek 6022BE / 6022BL, SainSmart DDS120 | WebUSB | Chrome / Edge on Windows, macOS, Linux, ChromeOS, Android |
 | USB serial | Raspberry Pi Pico, Arduino, ESP32 | Web Serial | Chrome / Edge desktop, Chrome Android 148+, Firefox desktop 151+ |
 | Bluetooth | ESP32 / nRF52 with Nordic UART | Web Bluetooth | Chrome / Edge on Windows, macOS, Android |
-| Data file | CSV from other scopes, Spanda sessions | File API | everywhere |
+| Data file | CSV from other scopes, Osscie sessions | File API | everywhere |
 
 ### USB scope (Hantek 6022 family)
 
-The scope boots without firmware (USB ID `04b4:6022`, BL `04b4:602a`). Spanda uploads sigrok's open
+The scope boots without firmware (USB ID `04b4:6022`, BL `04b4:602a`). Osscie uploads sigrok's open
 fx2lafw firmware (GPL-2.0+, shipped in `assets/firmware` with its licence and SHA-256 checked before upload),
 the scope restarts as `1d50:608e`, and the user selects it a second time (browsers only grant access to a
 device the user picked). The protocol is taken from sigrok's firmware and driver source:
@@ -43,7 +43,7 @@ device the user picked). The protocol is taken from sigrok's firmware and driver
 
 ### USB serial and Bluetooth protocol
 
-Any microcontroller can stream samples with the documented Spanda frame format (`docs/PROTOCOL.md`):
+Any microcontroller can stream samples with the documented Osscie frame format (`docs/PROTOCOL.md`):
 sync bytes, header (format, channels, sample rate, count, sequence, volts per LSB, offset), interleaved
 samples, CRC-16. Text lines in the Arduino Serial Plotter style also work. Sketches for Arduino, Raspberry
 Pi Pico and ESP32 Bluetooth are in `firmware/`.
@@ -112,7 +112,7 @@ keeps the signal itself (budgeted by data rate and storage quota) for replay and
 
 Exports: JSON (everything), CSV (readings over time), Markdown notebook, ZIP bundle (log, readings, captures,
 presets, images). Every image and video gets the scope state behind it: inside the PNG (text chunk) and as a
-sidecar JSON. Dropping a Spanda PNG back onto the app restores its settings.
+sidecar JSON. Dropping a Osscie PNG back onto the app restores its settings.
 
 ## Exports
 
@@ -128,8 +128,8 @@ sidecar JSON. Dropping a Spanda PNG back onto the app restores its settings.
 service worker and the scope firmware. The site loads them from the server. `tools/build-single.mjs` bundles
 `src/main.js` with esbuild (three.js and the video muxers included), swaps `assets.js` for a version that carries
 the worker as a `blob:` script, the worklet as a `data:` URL and the firmware as base64, inlines the styles and
-fonts, and writes `spanda.html` with a policy that allows its one inline script and style by hash. A unit test
-fails when `spanda.html` no longer matches the sources.
+fonts, and writes `osscie.html` with a policy that allows its one inline script and style by hash. A unit test
+fails when `osscie.html` no longer matches the sources.
 
 ## Security
 

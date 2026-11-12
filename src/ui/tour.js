@@ -1,15 +1,15 @@
-// A short welcome tour on the first visit: what Spanda is, how to connect something, how to read and
+// A short welcome tour on the first visit: what Osscie is, how to connect something, how to read and
 // adjust the display, the views, and the session log. It can be skipped, and Help opens it again.
 
 import { h, icon } from './dom.js';
 import { openDialog } from './dialogs.js';
 
-const KEY = 'spanda.welcome.v1';
+const KEY = 'osscie.welcome.v1';
 
 const kbd = (t) => h('kbd', { text: t });
 const STEPS = [
   {
-    icon: 'activity', title: 'Welcome to Spanda',
+    icon: 'activity', title: 'Welcome to Osscie',
     body: () => [
       h('p', { text: 'An oscilloscope in your browser. What you see is a demo signal: a breathing AM wave and a ringing square.' }),
       h('p.tour-quiet', { text: 'Nothing you do here leaves this device.' }),
@@ -18,7 +18,7 @@ const STEPS = [
   {
     icon: 'plug-zap', title: 'Connect something real',
     body: () => [
-      h('p', null, 'Press the ', h('b', { text: 'input chip' }), ' at the top left. Spanda reads USB oscilloscopes (Hantek 6022), microphones and audio interfaces, audio and CSV files, and USB serial or Bluetooth boards.'),
+      h('p', null, 'Press the ', h('b', { text: 'input chip' }), ' at the top left. Osscie reads USB oscilloscopes (Hantek 6022), microphones and audio interfaces, audio and CSV files, and USB serial or Bluetooth boards.'),
       h('p.tour-quiet', { text: 'USB scopes on Windows need a one-time driver step: Help → Inputs and setup walks you through it.' }),
     ],
   },
@@ -29,7 +29,7 @@ const STEPS = [
         kbd('Scroll'), h('span', { text: 'time per division' }),
         kbd('Shift + scroll'), h('span', { text: 'volts per division' }),
         kbd('Drag'), h('span', { text: 'move the trace or the trigger point' }),
-        kbd('Double-click'), h('span', { text: 'auto-set: Spanda finds a good view' })),
+        kbd('Double-click'), h('span', { text: 'auto-set: Osscie finds a good view' })),
       h('p.tour-quiet', { text: 'Readings run along the bottom. The sliders button opens every control.' }),
     ],
   },

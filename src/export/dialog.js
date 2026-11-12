@@ -10,7 +10,7 @@ import { presetOf, encodeShare, readSettingsFromFile } from './presets.js';
 import { READING_COLUMNS } from '../session/session.js';
 import { SETTINGS, PRESET_KEYS, defaults } from '../app/schema.js';
 
-const PREFS_KEY = 'spanda.export.v1';
+const PREFS_KEY = 'osscie.export.v1';
 const SHAPES = {
   window: { label: 'As the display', ratio: null },
   '16:9': { label: 'Wide 16:9', ratio: 16 / 9 },
@@ -57,7 +57,7 @@ function choose(options, get, set, label) {
 }
 
 const row = (label, control) => h('div.row', null, h('span.row-label', { text: label }), control);
-const fname = (kind, ext) => `spanda-${stamp()}-${kind}.${ext}`;
+const fname = (kind, ext) => `osscie-${stamp()}-${kind}.${ext}`;
 
 function save(app, blob, name, kind, meta = {}) {
   download(blob, name);
@@ -70,7 +70,7 @@ function imageTab(app, P) {
   const info = h('p.note');
   const update = () => {
     const [w, hh] = sizeFor(app, P.imgShape, P.imgSize);
-    info.textContent = `${w} × ${hh} pixels${P.imgFormat === 'png' ? '. The PNG carries its settings inside; drop it back onto Spanda to restore them.' : ''}`;
+    info.textContent = `${w} × ${hh} pixels${P.imgFormat === 'png' ? '. The PNG carries its settings inside; drop it back onto Osscie to restore them.' : ''}`;
     savePrefs(P);
   };
   const go = async (copy) => {
@@ -247,7 +247,7 @@ function dataTab(app) {
         blob = new Blob([wav(snap.channels, snap.fs, { bits: 32 })], { type: 'audio/wav' });
         name = fname('capture', 'wav');
       } else {
-        const obj = { format: 'spanda-capture', version: 1, fs: snap.fs, t0: snap.t0, names: snap.names, unit: 'V', data: Object.fromEntries(snap.names.map((n, i) => [n, Array.from(snap.channels[i].subarray(0, 1e6))])) };
+        const obj = { format: 'osscie-capture', version: 1, fs: snap.fs, t0: snap.t0, names: snap.names, unit: 'V', data: Object.fromEntries(snap.names.map((n, i) => [n, Array.from(snap.channels[i].subarray(0, 1e6))])) };
         blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
         name = fname('capture', 'json');
       }
@@ -271,7 +271,7 @@ const mdEsc = (t) => String(t)
 
 export function notebook(log) {
   const s = log.session;
-  const lines = [`# ${mdEsc(s.name)}`, '', `Spanda session · started ${new Date(s.started).toLocaleString()} · exported ${new Date(s.exportedAt).toLocaleString()}`, ''];
+  const lines = [`# ${mdEsc(s.name)}`, '', `Osscie session · started ${new Date(s.started).toLocaleString()} · exported ${new Date(s.exportedAt).toLocaleString()}`, ''];
   const inputs = log.entries.filter((e) => e.type === 'source').map((e) => `- ${mdEsc(e.msg)}`);
   if (inputs.length) lines.push('## Inputs', '', ...inputs, '');
   const notes = log.entries.filter((e) => e.type === 'note' || e.type === 'bookmark' || e.type === 'capture');
@@ -310,7 +310,7 @@ function sessionTab(app, sessionId) {
   const run = async (kind) => {
     try {
       const log = await app.session.build(id);
-      const base = `spanda-${stamp(new Date(log.session.started))}-session`;
+      const base = `osscie-${stamp(new Date(log.session.started))}-session`;
       let blob, name;
       if (kind === 'json') { blob = new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' }); name = `${base}.json`; }
       else if (kind === 'csv') { blob = new Blob([readingsCsv(log)], { type: 'text/csv' }); name = `${base}-readings.csv`; }
@@ -322,7 +322,7 @@ function sessionTab(app, sessionId) {
           { name: 'readings.csv', data: readingsCsv(log) },
           { name: 'notebook.md', data: notebook(log) },
           { name: 'preset.json', data: JSON.stringify(presetOf(log.settingsNow || app.store.get()), null, 2) },
-          { name: 'README.txt', data: 'A Spanda session. notebook.md is the readable log, session.json holds everything, readings.csv the readings each second, captures/ the captured samples and images/ the pictures from bookmarks and captures. Drop preset.json onto Spanda to restore the display settings.\n' },
+          { name: 'README.txt', data: 'A Osscie session. notebook.md is the readable log, session.json holds everything, readings.csv the readings each second, captures/ the captured samples and images/ the pictures from bookmarks and captures. Drop preset.json onto Osscie to restore the display settings.\n' },
         ];
         for (const [i, c] of att.captures.entries()) {
           const n = c.n || 0;
@@ -367,7 +367,7 @@ function presetTab(app) {
         if (!f) return;
         try {
           const st = await readSettingsFromFile(f);
-          if (!st) { toast('That file holds no Spanda settings.'); return; }
+          if (!st) { toast('That file holds no Osscie settings.'); return; }
           app.applyPreset(st, `Loaded ${f.name}`);
         } catch (err) { toast(String(err.message || err), { kind: 'err' }); }
       } }, icon('folder-open', 16), h('span', { text: 'Load preset or image' })),
@@ -383,7 +383,7 @@ function presetTab(app) {
           }
           const url = await link;
           app.session.exported('share link', `${url.length} characters`);
-          toast('Copied a link that opens Spanda with these settings.', { kind: 'ok' });
+          toast('Copied a link that opens Osscie with these settings.', { kind: 'ok' });
         } catch (err) { toast(String(err.message || err), { kind: 'err' }); }
       } }, icon('link', 16), h('span', { text: 'Copy share link' })),
       h('button.btn.ghost', { type: 'button', onclick: () => {

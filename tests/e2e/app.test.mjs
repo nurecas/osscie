@@ -54,7 +54,7 @@ function toastSeen(page, text, timeout = 15000) {
 }
 
 const live = (page) => page.evaluate(() => {
-  const s = window.spanda.sources;
+  const s = window.osscie.sources;
   return { state: s.state, kind: s.info && s.info.kind, label: s.info && s.info.label, lastBlock: s.lastBlock };
 });
 
@@ -124,7 +124,7 @@ describe('desktop app', () => {
     assert.ok(b.mean > 4, `display is lit (mean ${b.mean})`);
     assert.deepEqual(await page.evaluate(() => window.__csp), []);
     assert.deepEqual(errors, []);
-    assert.equal(await page.evaluate(() => window.spanda.store.get('sources.demo.preset')), 'showcase', 'first run opens on the showcase');
+    assert.equal(await page.evaluate(() => window.osscie.store.get('sources.demo.preset')), 'showcase', 'first run opens on the showcase');
   });
 
   test('every display mode draws', async () => {
@@ -133,9 +133,9 @@ describe('desktop app', () => {
     const lit = {};
     for (const mode of MODES) {
       await page.locator(`.modes button[aria-label="${titles[mode]}"]`).click();
-      if (mode === '3d') await page.waitForFunction(() => !!window.spanda.three, null, { timeout: 30000 });
+      if (mode === '3d') await page.waitForFunction(() => !!window.osscie.three, null, { timeout: 30000 });
       await sleep(mode === 'waterfall' ? 4000 : 1500);
-      assert.equal(await page.evaluate(() => window.spanda.store.get('mode')), mode);
+      assert.equal(await page.evaluate(() => window.osscie.store.get('mode')), mode);
       const b = await displayBrightness(page);
       lit[mode] = b.mean;
       assert.ok(b.mean > 2, `${mode} draws (mean ${b.mean.toFixed(2)})`);
@@ -143,7 +143,7 @@ describe('desktop app', () => {
     // the waterfall's history fills the screen, not just the newest spectrum line
     assert.ok(lit.waterfall > lit.fft * 1.15, `waterfall rows are drawn (${lit.waterfall.toFixed(2)} vs spectrum ${lit.fft.toFixed(2)})`);
     for (const view of ['spectrum', 'tunnel', 'history']) {
-      await page.evaluate((v) => window.spanda.store.set('three.view', v), view);
+      await page.evaluate((v) => window.osscie.store.set('three.view', v), view);
       await sleep(1500);
       const b = await displayBrightness(page);
       assert.ok(b.mean > 2, `3D ${view} draws (mean ${b.mean.toFixed(2)})`);
@@ -155,7 +155,7 @@ describe('desktop app', () => {
 
   test('keys and run controls work', async () => {
     await reset(page);
-    const get = (p) => page.evaluate((p) => window.spanda.store.get(p), p);
+    const get = (p) => page.evaluate((p) => window.osscie.store.get(p), p);
     const t0 = await get('time.tdiv');
     await page.keyboard.press('ArrowRight');
     const t1 = await get('time.tdiv');
@@ -172,10 +172,10 @@ describe('desktop app', () => {
     assert.equal(await get('run'), true);
     // single capture: stops after one sweep and logs it with a picture
     await page.keyboard.press('s');
-    await page.waitForFunction(() => window.spanda.store.get('run') === false, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.osscie.store.get('run') === false, null, { timeout: 15000 });
     // the log entry waits for its picture, which a software renderer can take many seconds to read back
-    await page.waitForFunction(() => window.spanda.session.entries.some((e) => e.type === 'capture' && e.msg === 'Single capture'), null, { timeout: 60000 });
-    await page.evaluate(() => window.spanda.store.patch({ trig: { mode: 'auto' }, run: true }));
+    await page.waitForFunction(() => window.osscie.session.entries.some((e) => e.type === 'capture' && e.msg === 'Single capture'), null, { timeout: 60000 });
+    await page.evaluate(() => window.osscie.store.patch({ trig: { mode: 'auto' }, run: true }));
     // auto-set from the toolbar
     await page.getByRole('button', { name: 'Auto-set' }).click();
     await toastSeen(page, 'Auto-set done.');
@@ -228,11 +228,11 @@ describe('desktop app', () => {
     const w = dv.getUint32(16), hgt = dv.getUint32(20);
     assert.equal(Math.min(w, hgt), 1080);
     const text = pngReadText(png);
-    const prov = JSON.parse(text.spanda);
-    assert.equal(prov.format, 'spanda-image');
+    const prov = JSON.parse(text.osscie);
+    assert.equal(prov.format, 'osscie-image');
     assert.deepEqual(Object.keys(prov.settings).sort(), [...PRESET_KEYS].sort());
     assert.equal(prov.session.name, '=HYPERLINK("http://x")<b>Bench</b>');
-    assert.ok(text.Software.startsWith('Spanda'));
+    assert.ok(text.Software.startsWith('Osscie'));
     // SVG
     await page.locator('dialog .seg button', { hasText: /^SVG$/ }).click();
     const svgPath = await download(page, () => page.getByRole('button', { name: 'Save image' }).click());
@@ -264,7 +264,7 @@ describe('desktop app', () => {
     assert.equal(wav.readUInt32LE(4), wav.length - 8, 'RIFF size');
     const jsonPath = await download(page, () => page.getByRole('button', { name: 'JSON' }).click());
     const cap = JSON.parse(readFileSync(jsonPath, 'utf8'));
-    assert.equal(cap.format, 'spanda-capture');
+    assert.equal(cap.format, 'osscie-capture');
     assert.ok(cap.fs > 0 && cap.data.CH1.length > 100);
     await closeDialogs(page);
   });
@@ -297,13 +297,13 @@ describe('desktop app', () => {
 
   test('presets: save, and a share link that opens with the same settings', async () => {
     await reset(page);
-    await page.evaluate(() => window.spanda.store.patch({ disp: { palette: 'ice' }, time: { tdiv: 0.002 } }));
+    await page.evaluate(() => window.osscie.store.patch({ disp: { palette: 'ice' }, time: { tdiv: 0.002 } }));
     await page.keyboard.press('e');
     await page.waitForSelector('dialog[open]');
     await page.getByRole('tab', { name: 'Preset' }).click();
     const presetPath = await download(page, () => page.getByRole('button', { name: 'Save preset' }).click());
     const preset = JSON.parse(readFileSync(presetPath, 'utf8'));
-    assert.equal(preset.format, 'spanda-preset');
+    assert.equal(preset.format, 'osscie-preset');
     assert.deepEqual(Object.keys(preset.settings).sort(), [...PRESET_KEYS].sort());
     assert.equal(preset.settings.disp.palette, 'ice');
     await page.bringToFront();
@@ -317,21 +317,21 @@ describe('desktop app', () => {
     const other = await openApp(browser, link);
     try {
       await toastSeen(other.page, 'Settings loaded from the shared link.');
-      const s = await other.page.evaluate(() => ({ p: window.spanda.store.get('disp.palette'), t: window.spanda.store.get('time.tdiv'), hash: location.hash }));
+      const s = await other.page.evaluate(() => ({ p: window.osscie.store.get('disp.palette'), t: window.osscie.store.get('time.tdiv'), hash: location.hash }));
       assert.deepEqual(s, { p: 'ice', t: 0.002, hash: '' });
       assert.deepEqual(other.errors, []);
     } finally { await other.ctx.close(); }
-    await page.evaluate(() => window.spanda.store.patch({ disp: { palette: 'gold' } }));
+    await page.evaluate(() => window.osscie.store.patch({ disp: { palette: 'gold' } }));
   });
 
   test('record the signal, render it to WebM, MP4, GIF and PNG frames, and replay it', async () => {
     await reset(page);
     await page.getByRole('button', { name: 'Session log', exact: true }).click();
     await page.getByRole('button', { name: /Record signal/ }).click();
-    await page.waitForFunction(() => window.spanda.session.rec && window.spanda.session.rec.on);
+    await page.waitForFunction(() => window.osscie.session.rec && window.osscie.session.rec.on);
     await sleep(3200);
     await page.getByRole('button', { name: /Recording…/ }).click();
-    await page.waitForFunction(() => !window.spanda.session.rec.on);
+    await page.waitForFunction(() => !window.osscie.session.rec.on);
     await page.getByRole('button', { name: 'Close the session log' }).click();
     await page.keyboard.press('e');
     await page.waitForSelector('dialog[open]');
@@ -364,13 +364,13 @@ describe('desktop app', () => {
     // live recording of the display
     await page.locator('dialog .seg button', { hasText: /^WebM$/ }).click();
     await page.getByRole('button', { name: 'Start recording' }).click();
-    await page.waitForFunction(() => window.spanda.liveRec && window.spanda.liveRec.seconds > 4, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.osscie.liveRec && window.osscie.liveRec.seconds > 4, null, { timeout: 30000 });
     const livePath = await download(page, () => page.getByRole('button', { name: 'Stop and save' }).click());
     const lb = readFileSync(livePath);
     assert.ok(lb.length > 1000, `live recording has content (${lb.length})`);
     await closeDialogs(page);
     // replay the recording as an input
-    await page.evaluate(() => window.spanda.sources.connect('replay', { sessionId: window.spanda.session.id, name: 'this session' }));
+    await page.evaluate(() => window.osscie.sources.connect('replay', { sessionId: window.osscie.session.id, name: 'this session' }));
     const r = await waitFor(async () => { const s = await live(page); return { ok: s.state === 'live' && s.kind === 'replay' && s.lastBlock > 0, ...s }; }, 'replay');
     assert.equal(r.kind, 'replay');
     await sleep(800);
@@ -434,18 +434,18 @@ describe('desktop app', () => {
     assert.equal(s.label, 'Raspberry Pi Pico');
     const m = await settledFreq(page, 0, 2000, 20, '2 kHz from the Pico');
     assert.ok(near(m.pp, 3000 * 3.3 / 4095, 0.08), `CH1 pk-pk ${m.pp}`);
-    const stats = await page.evaluate(() => window.spanda.sources.current.stats);
+    const stats = await page.evaluate(() => window.osscie.sources.current.stats);
     assert.equal(stats.crcErrors, 0);
     assert.ok(stats.frames > 20, `${stats.frames} frames`);
-    assert.equal(await page.evaluate(() => window.__mock.serial.baud), await page.evaluate(() => window.spanda.store.get('sources.serial.baud')));
+    assert.equal(await page.evaluate(() => window.__mock.serial.baud), await page.evaluate(() => window.osscie.store.get('sources.serial.baud')));
     assert.deepEqual(errors, []);
   });
 
   test('USB serial board: plotter-style text lines', async () => {
     await page.evaluate(() => { window.__mock.serial.mode = 'text'; });
-    await page.evaluate(() => window.spanda.sources.connect('serial', {}));
+    await page.evaluate(() => window.osscie.sources.connect('serial', {}));
     await waitFor(async () => {
-      const x = await page.evaluate(() => { const c = window.spanda.sources.current; return c && c.kind === 'serial' && c.parser ? { mode: c.parser.mode, lines: c.stats.lines } : null; });
+      const x = await page.evaluate(() => { const c = window.osscie.sources.current; return c && c.kind === 'serial' && c.parser ? { mode: c.parser.mode, lines: c.stats.lines } : null; });
       return { ok: !!x && x.mode === 'text' && x.lines > 20, ...x };
     }, 'text lines');
     const m = await waitFor(async () => { const x = await meas(page, 0); return { ok: !!x && near(x.mean, 2.5, 0.35), mean: x && x.mean }; }, 'text mean', 25000);
@@ -470,13 +470,13 @@ describe('desktop app', () => {
     assert.ok(near(m1.pp, 4, 0.15), `CH1 pk-pk ${m1.pp}`);
     await settledFreq(page, 1, 250, 4, '250 Hz square on CH2');
     const starts = await page.evaluate(() => window.__mock.usb.starts);
-    await page.evaluate(() => window.spanda.store.set('sources.hantek.gain.0', 2));
+    await page.evaluate(() => window.osscie.store.set('sources.hantek.gain.0', 2));
     await waitFor(async () => { const n = await page.evaluate(() => window.__mock.usb.starts); return { ok: n > starts, n }; }, 'acquisition restart');
     await sleep(1500);
     const m2 = await meas(page, 0);
     assert.ok(near(m2.pp, 4, 0.15), `CH1 pk-pk on ±2.5 V ${m2.pp}`);
     assert.equal(await page.evaluate(() => window.__xss), undefined, 'device strings never parsed as HTML');
-    await page.evaluate(() => window.spanda.sources.disconnect());
+    await page.evaluate(() => window.osscie.sources.disconnect());
     assert.deepEqual(errors, []);
   });
 
@@ -485,7 +485,7 @@ describe('desktop app', () => {
     await connectVia(page, 'Bluetooth');
     await waitFor(async () => { const x = await live(page); return { ok: x.state === 'live' && x.kind === 'ble' && x.lastBlock > 0, ...x }; }, 'BLE');
     const chip = await page.evaluate(() => { const c = document.querySelector('.chip-text'); return { text: c.textContent, html: c.children.length }; });
-    assert.equal(chip.text, 'Spanda <b onmouseover=alert(1)>ESP32</b>');
+    assert.equal(chip.text, 'Osscie <b onmouseover=alert(1)>ESP32</b>');
     assert.equal(chip.html, 0);
     assert.equal(await page.locator('b[onmouseover]').count(), 0);
     assert.deepEqual(errors, []);
@@ -493,12 +493,12 @@ describe('desktop app', () => {
 
   test('hostile files: a PNG with polluting settings, an oversized and a deeply nested preset', async () => {
     await reset(page);
-    await page.evaluate(() => window.spanda.sources.connect('demo'));
-    const before = await page.evaluate(() => ({ baud: window.spanda.store.get('sources.serial.baud') }));
-    const evil = '{"format":"spanda-image","settings":{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted2":"yes"}},'
+    await page.evaluate(() => window.osscie.sources.connect('demo'));
+    const before = await page.evaluate(() => ({ baud: window.osscie.store.get('sources.serial.baud') }));
+    const evil = '{"format":"osscie-image","settings":{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted2":"yes"}},'
       + '"mode":"<img src=x onerror=window.__xss=4>","time":{"tdiv":1e9,"pos":"x","__proto__":{"p3":1}},"ch":[{"vdiv":-1,"offset":1e300,"on":"yes"}],'
       + '"sources":{"serial":{"baud":3}},"disp":{"palette":"ice\\"><script>"},"trig":{"level":"NaN","src":99},"meas":{"items":["vpp","__proto__","x"]}}}';
-    const evilPng = Buffer.from(pngAddText(tinyPng(), { spanda: evil })).toString('base64');
+    const evilPng = Buffer.from(pngAddText(tinyPng(), { osscie: evil })).toString('base64');
     const res = await page.evaluate(async (b64) => {
       const png = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
       const drop = (file) => {
@@ -511,11 +511,11 @@ describe('desktop app', () => {
       // deeply nested and oversized JSON presets
       let deep = '0';
       for (let i = 0; i < 20000; i++) deep = `[${deep}]`;
-      drop(new File([`{"format":"spanda-preset","settings":{"ch":${deep},"mode":"fft"}}`], 'deep.json', { type: 'application/json' }));
+      drop(new File([`{"format":"osscie-preset","settings":{"ch":${deep},"mode":"fft"}}`], 'deep.json', { type: 'application/json' }));
       await new Promise((r) => setTimeout(r, 600));
-      drop(new File(['{"format":"spanda-preset","settings":{"mode":"xy"},"pad":"', 'x'.repeat(33 * 1024 * 1024), '"}'], 'big.json', { type: 'application/json' }));
+      drop(new File(['{"format":"osscie-preset","settings":{"mode":"xy"},"pad":"', 'x'.repeat(33 * 1024 * 1024), '"}'], 'big.json', { type: 'application/json' }));
       await new Promise((r) => setTimeout(r, 1200));
-      const s = window.spanda.store.get();
+      const s = window.osscie.store.get();
       return {
         polluted: ({}).polluted, polluted2: ({}).polluted2, p3: ({}).p3, xss: window.__xss,
         mode: s.mode, tdiv: s.time.tdiv, pos: s.time.pos, vdiv: s.ch[0].vdiv, offset: s.ch[0].offset, on: s.ch[0].on,
@@ -548,12 +548,12 @@ describe('desktop app', () => {
     const arr = base64url(await deflateRaw(utf8('[1,2,3]')));
     assert.ok(bomb.length < 8000, `bomb link fits (${bomb.length})`);
     const run = (hash) => page.evaluate(async (h) => {
-      const modeBefore = window.spanda.store.get('mode');
+      const modeBefore = window.osscie.store.get('mode');
       history.replaceState(null, '', `${location.pathname}${h}`);
-      await window.spanda.readShareLink();
-      return { modeBefore, mode: window.spanda.store.get('mode'), hash: location.hash, polluted: ({}).polluted, x: ({}).x };
+      await window.osscie.readShareLink();
+      return { modeBefore, mode: window.osscie.store.get('mode'), hash: location.hash, polluted: ({}).polluted, x: ({}).x };
     }, hash);
-    await page.evaluate(() => window.spanda.store.set('mode', 'yt'));
+    await page.evaluate(() => window.osscie.store.set('mode', 'yt'));
     let r = await run(`#s=${bomb}`);
     assert.equal(r.mode, 'yt', 'the decompression bomb was refused');
     await toastSeen(page, 'The shared link could not be read.');
@@ -571,8 +571,8 @@ describe('desktop app', () => {
     assert.equal(r.mode, 'fft', 'the valid part applies');
     assert.equal(r.polluted, undefined);
     assert.equal(r.x, undefined);
-    assert.equal(await page.evaluate(() => window.spanda.store.get('ch.0.vdiv')), 0.5);
-    await page.evaluate(() => { history.replaceState(null, '', location.pathname); window.spanda.store.set('mode', 'yt'); });
+    assert.equal(await page.evaluate(() => window.osscie.store.get('ch.0.vdiv')), 0.5);
+    await page.evaluate(() => { history.replaceState(null, '', location.pathname); window.osscie.store.set('mode', 'yt'); });
     assert.deepEqual(errors, []);
   });
 
@@ -617,32 +617,32 @@ describe('desktop app', () => {
       assert.deepEqual(await audit(), [], `help: ${tab}`);
     }
     await closeDialogs(page);
-    await page.evaluate(() => window.spanda.ui.openDrawer());
+    await page.evaluate(() => window.osscie.ui.openDrawer());
     await page.getByRole('button', { name: 'Past sessions' }).click();
     await sleep(300);
     assert.deepEqual(await audit(), [], 'session drawer');
     await page.keyboard.press('Escape');
     // every source panel
     for (const kind of ['serial', 'ble']) {
-      await page.evaluate((k) => window.spanda.sources.connect(k, {}), kind);
+      await page.evaluate((k) => window.osscie.sources.connect(k, {}), kind);
       await sleep(500);
       await page.evaluate(() => document.querySelectorAll('aside.panel section.section.closed .section-head').forEach((h) => h.click()));
       assert.deepEqual(await audit(), [], `panel for ${kind}`);
     }
-    await page.evaluate(() => window.spanda.sources.connect('demo'));
+    await page.evaluate(() => window.osscie.sources.connect('demo'));
     assert.deepEqual(errors, []);
   });
 
   test('input switching: a cancelled picker keeps the running input; a quick switch leaves one running', async () => {
     await reset(page);
-    await page.evaluate(() => window.spanda.sources.connect('demo'));
+    await page.evaluate(() => window.osscie.sources.connect('demo'));
     await page.evaluate(() => { window.__mock.serial.cancel = true; });
-    await page.evaluate(() => window.spanda.sources.connect('serial', {}));
+    await page.evaluate(() => window.osscie.sources.connect('serial', {}));
     let st = await live(page);
     assert.deepEqual([st.state, st.kind], ['live', 'demo'], 'the demo kept running');
     await page.evaluate(() => { window.__mock.serial.cancel = false; });
     const closedBefore = await page.evaluate(() => window.__mock.serial.closed || 0);
-    await page.evaluate(async () => { const s = window.spanda.sources; s.connect('serial', {}); await s.connect('file', { file: new File([], 'x') }).catch(() => {}); await s.connect('demo'); });
+    await page.evaluate(async () => { const s = window.osscie.sources; s.connect('serial', {}); await s.connect('file', { file: new File([], 'x') }).catch(() => {}); await s.connect('demo'); });
     await sleep(1500);
     st = await live(page);
     assert.deepEqual([st.state, st.kind], ['live', 'demo']);
@@ -656,37 +656,37 @@ describe('desktop app', () => {
     await page.getByRole('button', { name: 'Export', exact: true }).focus();
     await page.keyboard.press(' ');
     await page.waitForSelector('dialog[open]');
-    assert.equal(await page.evaluate(() => window.spanda.store.get('run')), true, 'Run was not toggled');
+    assert.equal(await page.evaluate(() => window.osscie.store.get('run')), true, 'Run was not toggled');
     await reset(page);
-    await page.evaluate(() => window.spanda.store.set('trig.src', 1));
-    await page.evaluate(() => window.spanda.autoset(['trig']));
-    assert.equal(await page.evaluate(() => window.spanda.store.get('trig.src')), 1);
-    await page.evaluate(() => window.spanda.store.set('trig.src', 0));
+    await page.evaluate(() => window.osscie.store.set('trig.src', 1));
+    await page.evaluate(() => window.osscie.autoset(['trig']));
+    assert.equal(await page.evaluate(() => window.osscie.store.get('trig.src')), 1);
+    await page.evaluate(() => window.osscie.store.set('trig.src', 0));
   });
 
   test('settings from a link can be undone', async () => {
     await reset(page);
-    await page.evaluate(() => window.spanda.store.patch({ mode: 'yt', disp: { palette: 'gold' } }));
+    await page.evaluate(() => window.osscie.store.patch({ mode: 'yt', disp: { palette: 'gold' } }));
     const code = base64url(await deflateRaw(utf8('{"mode":"xy","disp":{"palette":"plasma"}}')));
-    await page.evaluate(async (c) => { history.replaceState(null, '', `${location.pathname}#s=${c}`); await window.spanda.readShareLink(); }, code);
-    assert.equal(await page.evaluate(() => window.spanda.store.get('disp.palette')), 'plasma');
+    await page.evaluate(async (c) => { history.replaceState(null, '', `${location.pathname}#s=${c}`); await window.osscie.readShareLink(); }, code);
+    assert.equal(await page.evaluate(() => window.osscie.store.get('disp.palette')), 'plasma');
     await page.locator('.toast button', { hasText: 'Undo' }).last().click();
-    const s = await page.evaluate(() => ({ p: window.spanda.store.get('disp.palette'), m: window.spanda.store.get('mode') }));
+    const s = await page.evaluate(() => ({ p: window.osscie.store.get('disp.palette'), m: window.osscie.store.get('mode') }));
     assert.deepEqual(s, { p: 'gold', m: 'yt' });
   });
 
   test('settings survive a reload', async () => {
     await reset(page);
-    await page.evaluate(() => window.spanda.store.patch({ disp: { palette: 'amber' }, mode: 'xy' }));
+    await page.evaluate(() => window.osscie.store.patch({ disp: { palette: 'amber' }, mode: 'xy' }));
     await sleep(800);
     await page.reload();
-    await page.waitForFunction(() => window.spanda && window.spanda.sources && window.spanda.sources.state === 'live', null, { timeout: 30000 });
-    const s = await page.evaluate(() => ({ p: window.spanda.store.get('disp.palette'), m: window.spanda.store.get('mode'), past: 0 }));
+    await page.waitForFunction(() => window.osscie && window.osscie.sources && window.osscie.sources.state === 'live', null, { timeout: 30000 });
+    const s = await page.evaluate(() => ({ p: window.osscie.store.get('disp.palette'), m: window.osscie.store.get('mode'), past: 0 }));
     assert.deepEqual(s, { p: 'amber', m: 'xy', past: 0 });
-    const past = await page.evaluate(() => window.spanda.session.past());
+    const past = await page.evaluate(() => window.osscie.session.past());
     assert.ok(past.length >= 1, 'the previous session is in the log');
     assert.ok(past.some((x) => x.recorded), 'and it kept its recording');
-    await page.evaluate(() => window.spanda.store.patch({ disp: { palette: 'gold' }, mode: 'yt' }));
+    await page.evaluate(() => window.osscie.store.patch({ disp: { palette: 'gold' }, mode: 'yt' }));
   });
 });
 
@@ -696,11 +696,11 @@ describe('welcome tour', () => {
     try {
       await page.waitForSelector('dialog.dlg-tour[open]', { timeout: 15000 });
       const title = () => page.locator('.tour-title').textContent();
-      assert.equal(await title(), 'Welcome to Spanda');
+      assert.equal(await title(), 'Welcome to Osscie');
       assert.ok(await page.getByRole('button', { name: 'Back' }).isDisabled());
       const seen = [await title()];
       for (let k = 0; k < 4; k++) { await page.getByRole('button', { name: 'Next' }).click(); seen.push(await title()); }
-      assert.deepEqual(seen, ['Welcome to Spanda', 'Connect something real', 'Read and adjust', 'Look at it another way', 'Keep a record']);
+      assert.deepEqual(seen, ['Welcome to Osscie', 'Connect something real', 'Read and adjust', 'Look at it another way', 'Keep a record']);
       await page.keyboard.press('ArrowLeft');
       assert.equal(await title(), 'Look at it another way');
       await page.keyboard.press('ArrowRight');
@@ -708,14 +708,14 @@ describe('welcome tour', () => {
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       // not again on the next visit
       await page.reload();
-      await page.waitForFunction(() => window.spanda && window.spanda.sources && window.spanda.sources.state === 'live', null, { timeout: 30000 });
+      await page.waitForFunction(() => window.osscie && window.osscie.sources && window.osscie.sources.state === 'live', null, { timeout: 30000 });
       await sleep(2000);
       assert.equal(await page.locator('dialog[open]').count(), 0, 'no tour on the second visit');
       // Help opens it again
       await page.keyboard.press('?');
       await page.getByRole('button', { name: 'Take the tour' }).click();
       await page.waitForSelector('dialog.dlg-tour[open]');
-      assert.equal(await title(), 'Welcome to Spanda');
+      assert.equal(await title(), 'Welcome to Osscie');
       await page.getByRole('button', { name: 'Skip' }).click();
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       assert.deepEqual(errors, []);
@@ -729,7 +729,7 @@ describe('welcome tour', () => {
       await toastSeen(page, 'Settings loaded from the shared link.');
       await sleep(2500);
       assert.equal(await page.locator('dialog[open]').count(), 0);
-      assert.equal(await page.evaluate(() => window.spanda.store.get('mode')), 'xy');
+      assert.equal(await page.evaluate(() => window.osscie.store.get('mode')), 'xy');
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   });
@@ -789,7 +789,7 @@ describe('layout', () => {
       await frame.waitForSelector('.hint-card', { timeout: 20000 });
       const text = await frame.locator('.hint-card').textContent();
       assert.match(text, /own tab/);
-      assert.equal(await frame.evaluate(() => window.spanda.sources ? window.spanda.sources.state : 'not started'), 'not started');
+      assert.equal(await frame.evaluate(() => window.osscie.sources ? window.osscie.sources.state : 'not started'), 'not started');
     } finally { await ctx.close(); }
   });
 });

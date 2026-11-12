@@ -24,7 +24,7 @@ export function provenance(app, extra = {}, names = true) {
   const meas = app.lastMeas;
   const info = app.sources.info;
   return {
-    format: 'spanda-image', version: 1, app: `Spanda ${app.version}`, createdAt: new Date().toISOString(),
+    format: 'osscie-image', version: 1, app: `Osscie ${app.version}`, createdAt: new Date().toISOString(),
     session: names ? { id: app.session.id, name: app.session.meta.name } : null,
     source: info ? { kind: info.kind, ...(names ? { label: info.label, detail: info.detail } : {}), fs: info.fs } : null,
     readings: meas ? meas.ch.map((m, c) => (m ? { ch: c < 4 ? `CH${c + 1}` : 'MATH', pp: m.pp, rms: m.rms, mean: m.mean, freq: m.freq, duty: m.duty } : null)).filter(Boolean) : [],
@@ -94,10 +94,10 @@ export async function renderImage(app, o) {
   let blob = await toBlob(out, MIME[o.format] || 'image/png', 0.93);
   if (o.format === 'png') {
     const bytes = pngAddText(new Uint8Array(await blob.arrayBuffer()), {
-      Software: `Spanda ${app.version}`,
-      Description: `Spanda oscilloscope capture, ${s.mode} mode${app.sources.info && o.names !== false ? `, ${app.sources.info.label}` : ''}`,
+      Software: `Osscie ${app.version}`,
+      Description: `Osscie oscilloscope capture, ${s.mode} mode${app.sources.info && o.names !== false ? `, ${app.sources.info.label}` : ''}`,
       'Creation Time': new Date().toUTCString(),
-      spanda: JSON.stringify(prov),
+      osscie: JSON.stringify(prov),
     });
     blob = new Blob([bytes], { type: 'image/png' });
   }
@@ -128,7 +128,7 @@ export function renderSvg(app, o) {
   const g = m.grid;
   const tf = (v) => (v * k).toFixed(2);
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`];
-  parts.push(`<title>Spanda ${esc(s.mode)} capture</title>`);
+  parts.push(`<title>Osscie ${esc(s.mode)} capture</title>`);
   if (!o.plotter) {
     parts.push(`<defs><filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${(2.4 * k).toFixed(2)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
       + `<clipPath id="screen"><rect x="${tf(g.x)}" y="${tf(g.y)}" width="${tf(g.w)}" height="${tf(g.h)}"/></clipPath></defs>`);
@@ -163,7 +163,7 @@ export function renderSvg(app, o) {
       s.ch.forEach((c, i) => { if (c.on) { label(g.x + 10, y, `CH${i + 1} ${formatSI(c.vdiv, 'V')}/div`, o.plotter ? '#000' : pal.traces[i]); y -= 18; } });
       label(g.x + g.w - 10, g.y + g.h - 10, `${formatSI(s.time.tdiv, 's')}/div`, o.plotter ? '#000' : '#eee8de', 'end');
     }
-    label(g.x + g.w - 10, g.y + 22, `Spanda · ${new Date().toLocaleString()}`, o.plotter ? '#000' : pal.accent, 'end');
+    label(g.x + g.w - 10, g.y + 22, `Osscie · ${new Date().toLocaleString()}`, o.plotter ? '#000' : pal.accent, 'end');
     if (app.sources.info) label(g.x + 10, g.y + 22, app.sources.info.label, o.plotter ? '#000' : '#cfc7bc');
   }
   parts.push(`<metadata>${esc(JSON.stringify(provenance(app, { image: { width: W, height: H, style: o.style, vector: true } }, o.names !== false)))}</metadata>`);

@@ -1,4 +1,4 @@
-// The Spanda stream protocol (binary frames, docs/PROTOCOL.md) and Arduino-plotter-style text lines.
+// The Osscie stream protocol (binary frames, docs/PROTOCOL.md) and Arduino-plotter-style text lines.
 // Shared by the USB serial and Bluetooth sources. Pure code: no browser APIs.
 
 export const SYNC0 = 0xa5, SYNC1 = 0x5a, VERSION = 1, HEADER = 20;

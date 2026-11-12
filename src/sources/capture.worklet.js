@@ -1,6 +1,6 @@
 // AudioWorklet that hands blocks of input samples to the main thread, one Float32Array per channel.
 
-class SpandaCapture extends AudioWorkletProcessor {
+class OsscieCapture extends AudioWorkletProcessor {
   constructor(options) {
     super();
     const o = (options && options.processorOptions) || {};
@@ -36,4 +36,4 @@ class SpandaCapture extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('spanda-capture', SpandaCapture);
+registerProcessor('osscie-capture', OsscieCapture);

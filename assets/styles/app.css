@@ -1,4 +1,4 @@
-/* Spanda: interface styles. Colour tokens follow the phosphor palette (set from JS on :root). */
+/* Osscie: interface styles. Colour tokens follow the phosphor palette (set from JS on :root). */
 
 @font-face { font-family: 'Inter'; src: url('../fonts/inter-var.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono'; src: url('../fonts/jetbrains-mono-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
