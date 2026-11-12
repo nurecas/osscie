@@ -3,6 +3,7 @@
 import { h, icon } from './dom.js';
 import { availability } from '../app/capabilities.js';
 import { DEMO_PRESETS } from '../sources/demo.js';
+import { tour } from './tour.js';
 
 /**
  * Opens a modal dialog. Returns {el, close, body, setFoot}.
@@ -113,9 +114,10 @@ const code = (t) => h('code', { text: t });
 const pre = (t) => h('pre', { text: t });
 const li = (...c) => h('li', null, ...c);
 
-function startTab(app) {
+function startTab(app, close) {
   const key = (k, d) => [h('span', null, h('kbd', { text: k })), h('span', { text: d })];
   return h('div.prose', null,
+    h('div.btn-row', null, h('button.btn.small', { type: 'button', onclick: () => { close(); tour(); } }, icon('sparkles', 15), h('span', { text: 'Take the tour' }))),
     p('Spanda is an oscilloscope in your browser. It opens on a demo; press ', h('b', { text: 'Choose an input' }), ' (the chip at the top left) to connect something real.'),
     h('h3', { text: 'On the display' }),
     h('ul', null,
@@ -213,13 +215,15 @@ function aboutTab(app) {
 }
 
 export function helpDialog(app, tab = 0, focus) {
-  return openDialog('Help', 'circle-help', null, {
+  let dlg = null;
+  dlg = openDialog('Help', 'circle-help', null, {
     tab,
     tabs: [
-      { label: 'Start', icon: 'sparkles', body: () => startTab(app) },
+      { label: 'Start', icon: 'sparkles', body: () => startTab(app, () => dlg && dlg.close()) },
       { label: 'Inputs and setup', icon: 'plug-zap', body: () => inputsTab(app, focus) },
       { label: 'Safety', icon: 'shield-check', body: () => safetyTab() },
       { label: 'Privacy and about', icon: 'lock', body: () => aboutTab(app) },
     ],
   });
+  return dlg;
 }

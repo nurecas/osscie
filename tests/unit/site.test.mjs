@@ -24,3 +24,25 @@ test('every page carries a strict content security policy with Trusted Types', (
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), `${page}: no inline scripts`);
   }
 });
+
+test('spanda.html is built from the current sources (run node tools/build-single.mjs after changes)', () => {
+  const out = execFileSync(process.execPath, [`${root}tools/build-single.mjs`, '--check'], { encoding: 'utf8' });
+  assert.match(out, /current/);
+});
+
+test('spanda.html allows exactly its own inline script and style', async () => {
+  const { createHash } = await import('node:crypto');
+  const html = readFileSync(`${root}spanda.html`, 'utf8');
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.ok(!/unsafe-|\*/.test(csp), 'no unsafe sources or wildcards');
+  for (const d of ["default-src 'none'", "object-src 'none'", "base-uri 'none'", "require-trusted-types-for 'script'", 'trusted-types spanda']) {
+    assert.ok(csp.includes(d), d);
+  }
+  const hash = (t) => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`;
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)];
+  const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)];
+  assert.equal(scripts.length, 1);
+  assert.equal(styles.length, 1);
+  assert.ok(csp.includes(`script-src ${hash(scripts[0][1])}`), 'the script hash matches');
+  assert.ok(csp.includes(`style-src ${hash(styles[0][1])}`), 'the style hash matches');
+});

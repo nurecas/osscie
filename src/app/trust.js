@@ -1,11 +1,10 @@
-// The one Trusted Types policy: exactly three script URLs (the DSP worker, the audio worklet and the
-// service worker). The page's CSP allows only this policy (trusted-types spanda); no HTML sinks are used.
+// The one Trusted Types policy: exactly the app's own scripts (the DSP worker, the audio worklet and the
+// service worker, wherever assets.js says they are). The page's CSP allows only this policy
+// (trusted-types spanda); no HTML sinks are used.
 
-const ALLOWED = new Set([
-  new URL('../engine/dsp.worker.js', import.meta.url).href,
-  new URL('../sources/capture.worklet.js', import.meta.url).href,
-  new URL('../../sw.js', import.meta.url).href,
-]);
+import { dspWorkerURL, captureWorkletURL, serviceWorkerURL } from './assets.js';
+
+const ALLOWED = new Set([dspWorkerURL(), captureWorkletURL(), serviceWorkerURL()].filter(Boolean));
 
 function check(input) {
   const url = new URL(input, location.href);

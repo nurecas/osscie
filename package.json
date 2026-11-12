@@ -12,6 +12,12 @@
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
     "lint": "eslint .",
     "typecheck": "tsc -p jsconfig.json",
-    "build:sw": "node tools/build-sw.mjs"
+    "build:sw": "node tools/build-sw.mjs",
+    "build:single": "node tools/build-single.mjs",
+    "build": "node tools/build-sw.mjs && node tools/build-single.mjs",
+    "test:e2e:single": "SPANDA_PAGE=/spanda.html node --test --test-concurrency=1 tests/e2e/app.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
   }
 }

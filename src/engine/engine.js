@@ -1,6 +1,7 @@
 // Main-thread facade for the DSP worker.
 
 import { scriptURL } from '../app/trust.js';
+import { dspWorkerURL, DSP_WORKER_TYPE } from '../app/assets.js';
 
 export class Engine {
   constructor() {
@@ -14,7 +15,7 @@ export class Engine {
   }
 
   start() {
-    this.worker = new Worker(scriptURL(new URL('./dsp.worker.js', import.meta.url)), { type: 'module', name: 'spanda-dsp' });
+    this.worker = new Worker(scriptURL(dspWorkerURL()), { type: DSP_WORKER_TYPE, name: 'spanda-dsp' });
     if (this.cfg) this.worker.postMessage({ type: 'config', cfg: this.cfg });
     this.worker.onmessage = (e) => {
       const m = e.data;

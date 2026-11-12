@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, launch, openApp, download, displayBrightness, meas, reset, ROOT, TMP, devices } from './helpers.mjs';
-import { pngReadText, crc32, deflateRaw, base64url, utf8 } from '../../src/export/formats.js';
+import { startServer, launch, openApp, download, displayBrightness, meas, reset, ROOT, TMP, devices, APP } from './helpers.mjs';
+import { deflateSync } from 'node:zlib';
+import { pngReadText, pngAddText, crc32, deflateRaw, base64url, utf8 } from '../../src/export/formats.js';
 import { PRESET_KEYS, MODES } from '../../src/app/schema.js';
 import { TDIV_STEPS } from '../../src/engine/units.js';
 
@@ -24,6 +25,20 @@ async function waitFor(fn, what, timeout = 20000, every = 250) {
     await sleep(every);
   }
   throw new Error(`timed out waiting for ${what}: ${JSON.stringify(last)}`);
+}
+
+/** A valid 1×1 PNG. */
+function tinyPng() {
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return new Uint8Array(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.from([0, 20, 20, 20]))), chunk('IEND', Buffer.alloc(0))]));
 }
 
 const card = (page, title) => page.locator('dialog .card', { has: page.locator('h3', { hasText: title }) });
@@ -66,7 +81,7 @@ after(async () => {
   if (server) server.close();
 });
 
-describe('static site', () => {
+describe('static site', { skip: APP !== '/' && 'the single file has its own checks' }, () => {
   test('every file in the offline cache list exists', async () => {
     const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
     const m = sw.match(/const FILES = (\{[^}]*\})/);
@@ -96,7 +111,7 @@ describe('static site', () => {
 describe('desktop app', () => {
   let ctx, page, errors;
   before(async () => {
-    ({ ctx, page, errors } = await openApp(browser, `${server.url}/`));
+    ({ ctx, page, errors } = await openApp(browser, `${server.url}${APP}`));
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.url });
   });
   after(async () => { if (ctx) await ctx.close(); });
@@ -480,14 +495,12 @@ describe('desktop app', () => {
     await reset(page);
     await page.evaluate(() => window.spanda.sources.connect('demo'));
     const before = await page.evaluate(() => ({ baud: window.spanda.store.get('sources.serial.baud') }));
-    const res = await page.evaluate(async () => {
-      const { pngAddText } = await import('/src/export/formats.js');
-      const c = document.createElement('canvas'); c.width = 4; c.height = 4;
-      const base = new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/png'))).arrayBuffer());
-      const evil = JSON.parse('{"format":"spanda-image","settings":{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted2":"yes"}},'
-        + '"mode":"<img src=x onerror=window.__xss=4>","time":{"tdiv":1e9,"pos":"x","__proto__":{"p3":1}},"ch":[{"vdiv":-1,"offset":1e300,"on":"yes"}],'
-        + '"sources":{"serial":{"baud":3}},"disp":{"palette":"ice\\"><script>"},"trig":{"level":"NaN","src":99},"meas":{"items":["vpp","__proto__","x"]}}}');
-      const png = pngAddText(base, { spanda: JSON.stringify(evil) });
+    const evil = '{"format":"spanda-image","settings":{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted2":"yes"}},'
+      + '"mode":"<img src=x onerror=window.__xss=4>","time":{"tdiv":1e9,"pos":"x","__proto__":{"p3":1}},"ch":[{"vdiv":-1,"offset":1e300,"on":"yes"}],'
+      + '"sources":{"serial":{"baud":3}},"disp":{"palette":"ice\\"><script>"},"trig":{"level":"NaN","src":99},"meas":{"items":["vpp","__proto__","x"]}}}';
+    const evilPng = Buffer.from(pngAddText(tinyPng(), { spanda: evil })).toString('base64');
+    const res = await page.evaluate(async (b64) => {
+      const png = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
       const drop = (file) => {
         const dt = new DataTransfer();
         dt.items.add(file);
@@ -508,7 +521,7 @@ describe('desktop app', () => {
         mode: s.mode, tdiv: s.time.tdiv, pos: s.time.pos, vdiv: s.ch[0].vdiv, offset: s.ch[0].offset, on: s.ch[0].on,
         palette: s.disp.palette, level: s.trig.level, src: s.trig.src, items: s.meas.items, baud: s.sources.serial.baud,
       };
-    });
+    }, evilPng);
     assert.equal(res.polluted, undefined);
     assert.equal(res.polluted2, undefined);
     assert.equal(res.p3, undefined);
@@ -594,6 +607,11 @@ describe('desktop app', () => {
       await closeDialogs(page);
     }
     await page.keyboard.press('?');
+    await page.getByRole('button', { name: 'Take the tour' }).click();
+    await page.waitForSelector('dialog.dlg-tour[open]');
+    assert.deepEqual(await audit(), [], 'welcome tour');
+    await closeDialogs(page);
+    await page.keyboard.press('?');
     for (const tab of ['Start', 'Inputs and setup', 'Safety', 'Privacy and about']) {
       await page.getByRole('tab', { name: tab }).click();
       assert.deepEqual(await audit(), [], `help: ${tab}`);
@@ -672,6 +690,51 @@ describe('desktop app', () => {
   });
 });
 
+describe('welcome tour', () => {
+  test('the first visit opens a short tour, once; Help opens it again', async () => {
+    const { ctx, page, errors } = await openApp(browser, `${server.url}${APP}`, {}, { welcome: true });
+    try {
+      await page.waitForSelector('dialog.dlg-tour[open]', { timeout: 15000 });
+      const title = () => page.locator('.tour-title').textContent();
+      assert.equal(await title(), 'Welcome to Spanda');
+      assert.ok(await page.getByRole('button', { name: 'Back' }).isDisabled());
+      const seen = [await title()];
+      for (let k = 0; k < 4; k++) { await page.getByRole('button', { name: 'Next' }).click(); seen.push(await title()); }
+      assert.deepEqual(seen, ['Welcome to Spanda', 'Connect something real', 'Read and adjust', 'Look at it another way', 'Keep a record']);
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await title(), 'Look at it another way');
+      await page.keyboard.press('ArrowRight');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      // not again on the next visit
+      await page.reload();
+      await page.waitForFunction(() => window.spanda && window.spanda.sources && window.spanda.sources.state === 'live', null, { timeout: 30000 });
+      await sleep(2000);
+      assert.equal(await page.locator('dialog[open]').count(), 0, 'no tour on the second visit');
+      // Help opens it again
+      await page.keyboard.press('?');
+      await page.getByRole('button', { name: 'Take the tour' }).click();
+      await page.waitForSelector('dialog.dlg-tour[open]');
+      assert.equal(await title(), 'Welcome to Spanda');
+      await page.getByRole('button', { name: 'Skip' }).click();
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+
+  test('a first visit through a shared link shows the shared view, not the tour', async () => {
+    const code = base64url(await deflateRaw(utf8('{"mode":"xy"}')));
+    const { ctx, page, errors } = await openApp(browser, `${server.url}${APP}#s=${code}`, {}, { welcome: true });
+    try {
+      await toastSeen(page, 'Settings loaded from the shared link.');
+      await sleep(2500);
+      assert.equal(await page.locator('dialog[open]').count(), 0);
+      assert.equal(await page.evaluate(() => window.spanda.store.get('mode')), 'xy');
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+});
+
 describe('layout', () => {
   /** Every top-bar control can be hit where it is drawn, and nothing scrolls sideways. */
   const topbarOk = (page) => page.evaluate(() => {
@@ -687,7 +750,7 @@ describe('layout', () => {
   });
 
   test('the top bar fits at every width from 360 to 1360 pixels', async () => {
-    const { ctx, page, errors } = await openApp(browser, `${server.url}/`);
+    const { ctx, page, errors } = await openApp(browser, `${server.url}${APP}`);
     try {
       for (const [w, h] of [[1360, 860], [1100, 800], [1000, 760], [834, 1112], [820, 700], [768, 1024], [761, 700], [412, 915], [375, 812], [360, 740]]) {
         await page.setViewportSize({ width: w, height: h });
@@ -701,7 +764,7 @@ describe('layout', () => {
   });
 
   test('rotating a phone moves the mode bar between the top bar and the display', async () => {
-    const { ctx, page, errors } = await openApp(browser, `${server.url}/`, { viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true });
+    const { ctx, page, errors } = await openApp(browser, `${server.url}${APP}`, { viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true });
     try {
       assert.equal(await page.evaluate(() => !!document.querySelector('header.topbar .modebar')), true, 'landscape: in the top bar');
       const moved = (sel) => page.waitForFunction((q) => !!document.querySelector(q), sel, { timeout: 15000 }).then(() => true, () => false);
@@ -721,7 +784,7 @@ describe('layout', () => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     try {
-      await page.setContent(`<iframe src="${server.url}/" width="800" height="600"></iframe>`);
+      await page.setContent(`<iframe src="${server.url}${APP}" width="800" height="600"></iframe>`);
       const frame = await (await page.waitForSelector('iframe')).contentFrame();
       await frame.waitForSelector('.hint-card', { timeout: 20000 });
       const text = await frame.locator('.hint-card').textContent();
@@ -733,7 +796,7 @@ describe('layout', () => {
 
 describe('phone', () => {
   test('lays out as a phone app with a bottom sheet and no sideways scroll', async () => {
-    const { ctx, page, errors } = await openApp(browser, `${server.url}/`, { ...devices['Pixel 7'] });
+    const { ctx, page, errors } = await openApp(browser, `${server.url}${APP}`, { ...devices['Pixel 7'] });
     try {
       const m = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth - window.innerWidth,

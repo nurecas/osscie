@@ -53,6 +53,15 @@ what an independent review found, and what remains.
   system names (not the full user agent), and no device serial numbers or audio device IDs. Image exports can leave
   out the session and input names.
 
+## The single file
+
+`spanda.html` carries the app inline, so its policy differs from the site's in three ways, each as narrow as the
+file allows. Its one script and one style are allowed by their SHA-256 hashes (still no `unsafe-inline`). The
+signal worker runs from a `blob:` URL and the audio worklet from a `data:` URL, because a page opened from disk has
+no origin to load them from; Trusted Types still admit only those two exact URLs. There is no service worker. Like
+any page opened from disk, it shares the browser's storage with other files opened from disk, so keep sensitive
+sessions in a hosted copy (or delete them from the session log).
+
 ## Review
 
 On 12 November 2026 three independent reviewers read the code and tested it in Node and headless Chromium: one

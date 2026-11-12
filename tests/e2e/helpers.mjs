@@ -50,14 +50,19 @@ export async function launch() {
 
 const MOCKS = readFileSync(new URL('./mocks.js', import.meta.url), 'utf8');
 
+/** The page under test: the multi-file site (default) or the single file (SPANDA_PAGE=/spanda.html). */
+export const APP = process.env.SPANDA_PAGE || '/';
+
 /**
  * A page with the simulated devices, collecting console errors, page errors and CSP violations.
  * @param {import('playwright').Browser} browser
  * @param {string} url
  * @param {object} [ctxOpts]
+ * @param {{welcome?: boolean}} [opts] welcome: show the first-visit tour (skipped otherwise)
  */
-export async function openApp(browser, url, ctxOpts = {}) {
+export async function openApp(browser, url, ctxOpts = {}, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 }, acceptDownloads: true, ...ctxOpts });
+  if (!opts.welcome) await ctx.addInitScript(() => { try { localStorage.setItem('spanda.welcome.v1', 'seen in tests'); } catch { /* file pages */ } });
   await ctx.addInitScript(() => {
     window.__csp = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
@@ -77,7 +82,7 @@ export async function openApp(browser, url, ctxOpts = {}) {
 
 /** Clicks something that triggers a download and returns the saved path. */
 export async function download(page, action) {
-  const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), action()]);
+  const [d] = await Promise.all([page.waitForEvent('download', { timeout: 300000 }), action()]); // software rendering is slow
   const path = join(TMP, d.suggestedFilename());
   await d.saveAs(path);
   return path;

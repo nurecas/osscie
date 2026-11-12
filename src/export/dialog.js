@@ -373,7 +373,8 @@ function presetTab(app) {
       } }, icon('folder-open', 16), h('span', { text: 'Load preset or image' })),
       h('button.btn', { type: 'button', onclick: async () => {
         try {
-          const link = encodeShare(app.store.get()).then((code) => `${location.origin}${location.pathname}#s=${code}`);
+          // the page's own address (also right for a file opened from disk)
+          const link = encodeShare(app.store.get()).then((code) => `${location.href.split('#')[0]}#s=${code}`);
           if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
             // written within the click, as Safari requires; the text follows
             await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((u) => new Blob([u], { type: 'text/plain' })) })]);

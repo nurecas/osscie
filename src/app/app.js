@@ -17,6 +17,8 @@ import { toast } from '../ui/toast.js';
 import { debounce } from '../ui/dom.js';
 import { DEMO_PRESETS } from '../sources/demo.js';
 import { scriptURL } from './trust.js';
+import { serviceWorkerURL } from './assets.js';
+import { shouldWelcome, tour } from '../ui/tour.js';
 
 export const VERSION = '1.0.0';
 const SETTINGS_STORE = 'spanda.settings.v1';
@@ -81,12 +83,17 @@ export class App {
     if (!this.store.get('ui.panel') && !window.matchMedia('(max-width: 760px)').matches) this.ui.panel.el.classList.add('collapsed');
     await this.sources.connect('demo');
     if (this.firstRun) this.applyDemoPreset('showcase');
+    const linked = /^#s=/.test(location.hash);
     this.readShareLink();
     requestAnimationFrame((t) => this.loop(t));
+    // The first visit opens a short tour once the display runs; a visit through a shared link shows the shared
+    // view first, and the tour waits for the next visit.
+    if (shouldWelcome() && !linked) setTimeout(() => { if (!document.querySelector('dialog[open]')) tour(); }, 900);
     const boot = document.getElementById('boot');
     if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 700); }
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register(scriptURL('sw.js')).catch(() => {});
+    const sw = serviceWorkerURL();
+    if (sw && 'serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register(scriptURL(sw)).catch(() => {});
     }
     if (!this.session.ok) toast('This browser is not keeping sessions (storage is unavailable), so the log lasts until you close the tab.', { kind: 'warn' });
     window.addEventListener('beforeunload', () => this.saveSettings());

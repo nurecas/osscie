@@ -12,7 +12,8 @@ Nothing is uploaded: signals, sessions and exports stay in the browser.
    browser and OS can reach.
 3. **Every session is a record.** The app keeps a timeline of what happened and exports it, with the settings
    behind every image and video saved beside it.
-4. **No build step, no server.** Plain ES modules served as they are; vendored libraries are local files.
+4. **No build step, no server.** Plain ES modules served as they are; vendored libraries are local files. The
+   same sources also bundle into one file, `spanda.html`, for people who want a single download (below).
 
 ## Inputs
 
@@ -91,7 +92,9 @@ Pi Pico and ESP32 Bluetooth are in `firmware/`.
 
 ## UX
 
-- Opens straight into a running demo, never an empty screen; a Connect button lists every input with an
+- Opens straight into a running demo, never an empty screen. The first visit adds a five-step welcome tour
+  (what it is, connecting an input, gestures, views, the session log), skippable and reopened from Help.
+- A Connect button lists every input with an
   honest "works here / needs Chrome / not on iPhone" badge and a setup guide (drivers, wiring, safety).
 - Desktop: top bar (source, run/stop/single, auto-set, modes, session, export), the display, a right panel
   (channels, timebase and trigger, display, measure), a measurement strip along the bottom.
@@ -118,6 +121,15 @@ sidecar JSON. Dropping a Spanda PNG back onto the app restores its settings.
 - Video: live recording with sound (MediaRecorder); render from a recorded session at any size and frame
   rate (WebCodecs: MP4 or WebM), GIF, PNG frames in a ZIP.
 - Data: CSV, WAV, JSON of the current capture. Presets: JSON file, clipboard, share link.
+
+## One-file build
+
+`src/app/assets.js` is the only place that knows where extra files live: the DSP worker, the audio worklet, the
+service worker and the scope firmware. The site loads them from the server. `tools/build-single.mjs` bundles
+`src/main.js` with esbuild (three.js and the video muxers included), swaps `assets.js` for a version that carries
+the worker as a `blob:` script, the worklet as a `data:` URL and the firmware as base64, inlines the styles and
+fonts, and writes `spanda.html` with a policy that allows its one inline script and style by hash. A unit test
+fails when `spanda.html` no longer matches the sources.
 
 ## Security
 

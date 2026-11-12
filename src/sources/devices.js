@@ -2,6 +2,7 @@
 
 import * as H from './hantekProtocol.js';
 import { StreamParser } from './serialProtocol.js';
+import { firmwareBytes } from '../app/assets.js';
 
 const KNOWN_SERIAL = {
   0x2e8a: 'Raspberry Pi Pico', 0x2341: 'Arduino', 0x2a03: 'Arduino', 0x303a: 'Espressif ESP32', 0x1a86: 'CH340 USB serial',
@@ -193,9 +194,7 @@ export class HantekSource {
   }
 
   async uploadFirmware(device, profile) {
-    const res = await fetch(new URL(`../../assets/firmware/${profile.fw}`, import.meta.url));
-    if (!res.ok) throw new Error('The scope firmware could not be loaded.');
-    const fw = new Uint8Array(await res.arrayBuffer());
+    const fw = await firmwareBytes(profile.fw);
     if (await H.sha256Hex(fw) !== H.FIRMWARE_SHA256[profile.fw]) throw new Error('The scope firmware failed its integrity check.');
     await device.open();
     try {

@@ -7,6 +7,17 @@ Nothing is uploaded: signals, sessions and exports stay on your device.
 
 ![Spanda showing a breathing AM wave and a ringing square](docs/screenshots/time.jpg)
 
+## Quick start
+
+1. **Get [`spanda.html`](spanda.html)**, one file of about 1.2 MB (on GitHub, open it and press the download
+   button). Open it in **Chrome or Edge**: nothing to install, no internet needed. Or use the hosted copy once
+   GitHub Pages is on.
+2. A short **tour** opens the first time. **?** opens help at any time.
+3. Press the **input chip** at the top left to connect a USB scope, a microphone or audio interface, a file, or a
+   USB serial or Bluetooth board. A USB scope on Windows needs a one-time driver step ([below](#usb-oscilloscopes)).
+4. **Scroll** on the display for time, **Shift + scroll** for volts, **double-click** for auto-set.
+   **Export** saves pictures, video, data and the session log.
+
 ## What it does
 
 - **Display modes:** Time (Y-T) with intensity grading, XY for Lissajous figures and oscilloscope music, Ring (each
@@ -31,6 +42,7 @@ Nothing is uploaded: signals, sessions and exports stay on your device.
 | ![Intensity grading catching a rare glitch](docs/screenshots/grading.jpg) | ![XY: a torus knot drawn by two audio channels](docs/screenshots/xy-art.jpg) |
 | ![3D: the last sweeps in depth, with sparks](docs/screenshots/3d-history.jpg) | ![3D: spectrum mountains](docs/screenshots/3d-spectrum.jpg) |
 | ![The session log with notes and a bookmark](docs/screenshots/session.jpg) | ![Spectrum with peak readings](docs/screenshots/spectrum.jpg) |
+| ![The welcome tour on the first visit](docs/screenshots/welcome.jpg) | ![Waterfall: the spectrum over time](docs/screenshots/waterfall.jpg) |
 
 On a phone the controls open as a bottom sheet: [screenshot](docs/screenshots/phone-controls.jpg).
 
@@ -65,6 +77,18 @@ or Arduino-plotter-style text). Sketches for Arduino Uno, Raspberry Pi Pico and 
 
 **Safety:** never measure mains. USB scopes and audio inputs share ground with your computer.
 
+## One file or the full site
+
+`spanda.html` is the whole app in one file: scripts, styles, fonts, the signal worker and the USB scope firmware
+are inside. Open it from disk or upload it to any web server. Opened from disk in Chrome or Edge, the USB scope,
+USB serial boards, audio inputs and files all work (Bluetooth was not tested that way; if it refuses, use a hosted
+copy). Compared with the full site it cannot be installed as an app, and like any page opened from disk it shares
+the browser's storage with other files you open from disk. Firefox and Safari can use the audio inputs, files and
+the demo; they have no USB, serial or Bluetooth access at all.
+
+The full site (`index.html` with `src/`, `assets/` and `vendor/`) loads only what it needs, works offline after
+the first visit and can be installed as an app. Both are built from the same sources.
+
 ## Publish on GitHub Pages
 
 The repository is the site; there is no build step.
@@ -79,14 +103,16 @@ The repository is the site; there is no build step.
 ## Develop
 
 ```bash
+npm install            # esbuild, for the single-file build
 npm run serve          # http://localhost:8080 (any static server works)
-npm run test:unit      # Node: engine, protocols, formats, settings validation
+npm run test:unit      # Node: engine, protocols, formats, settings validation, both builds current
 npm run test:e2e       # Playwright + headless Chromium: the app with simulated devices
-npm run build:sw       # after changing shipped files: refresh the offline file list and its hashes
+npm run build          # after changing the sources: refresh sw.js and spanda.html
 ```
 
-The code is plain ES modules with no bundler: `src/engine` (signal processing in a worker), `src/render` (WebGL2
-phosphor and the three.js view), `src/sources` (inputs), `src/session`, `src/export`, `src/ui`, `src/app`.
+The site itself needs no build step: it is plain ES modules in `src/engine` (signal processing in a worker),
+`src/render` (WebGL2 phosphor and the three.js view), `src/sources` (inputs), `src/session`, `src/export`, `src/ui`
+and `src/app`. `tools/build-single.mjs` bundles them with esbuild into `spanda.html`.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md) and [docs/QA.md](docs/QA.md).
 
 ## Licences

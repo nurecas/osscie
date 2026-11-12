@@ -22,8 +22,12 @@ after(async () => {
 });
 
 test('desktop screenshots', async () => {
-  const { ctx, page, errors } = await openApp(browser, `${server.url}/`, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const { ctx, page, errors } = await openApp(browser, `${server.url}/`, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, { welcome: true });
   try {
+    await page.waitForSelector('dialog.dlg-tour[open]', { timeout: 15000 });
+    await sleep(2500);
+    await page.screenshot({ path: join(OUT, 'welcome.jpg'), type: 'jpeg', quality: 88 });
+    await page.getByRole('button', { name: 'Skip' }).click();
     const shot = async (name, settle = 2500) => {
       await sleep(settle);
       const b = await displayBrightness(page);

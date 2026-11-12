@@ -6,7 +6,8 @@ How Spanda is tested, what the tests cover, what still needs real hardware, and 
 
 ```bash
 npm run test:unit      # Node's test runner: engine, protocols, formats, settings validation (about 1 s)
-npm run test:e2e       # headless Chromium with simulated devices, plus screenshots (about 10 min on a CPU-only machine)
+npm run test:e2e       # headless Chromium with simulated devices, plus screenshots (about 15 min on a CPU-only machine)
+npm run test:e2e:single  # the same browser tests against the single file, spanda.html
 npm run lint           # ESLint, including the ban on HTML-string sinks and eval
 ```
 
@@ -21,7 +22,7 @@ GitHub Pages would, and run the real app; nothing is stubbed except the hardware
 | `settings.test.mjs` | Schema defaults; hostile input (prototype-pollution keys, HTML in values, wrong types, out-of-range numbers, unknown keys) coerced, clamped or dropped; dotted paths; the store's set, patch, replace, change lists and diff |
 | `protocols.test.mjs` | CRC-16 check value; Spanda binary frames across arbitrary chunking; corruption, garbage and sequence gaps; plotter text with an estimated rate; Hantek tables, byte decoding with clipping flags, firmware steps and the SHA-256 of the shipped firmware |
 | `formats.test.mjs` | CRC-32; PNG text chunks written and read back, and a hostile PNG; ZIP read by Python's zipfile, stored and deflated, with safe names; WAV in float and 16-bit; CSV escaping and formula neutralising; base64url and deflate round trips with the inflate size limit |
-| `site.test.mjs` | `sw.js` matches the shipped files (hashes and cache name); every page has a strict CSP with Trusted Types and no inline script |
+| `site.test.mjs` | `sw.js` matches the shipped files (hashes and cache name); `spanda.html` is what the sources build; every page has a strict CSP with Trusted Types; the single file's policy allows exactly its one inline script and style, by hash |
 
 The engine file also holds a regression test for each bug the independent review found: Stop and Single freeze
 the exported data, every mode holds its picture while stopped, auto mode free-runs when every trigger window holds
@@ -50,6 +51,7 @@ Chromium's fake camera and microphone stand in for audio input.
 |---|---|
 | Site | Every file in the service worker's offline list is served and matches its recorded SHA-256; the CSP has no `unsafe-inline` or `unsafe-eval` and requires Trusted Types |
 | Start-up | The demo starts, the display is lit, no console errors, no CSP or Trusted Types violations |
+| Welcome tour | Opens on the first visit, steps forward and back (buttons and arrow keys), does not return on the next visit, and opens again from Help |
 | Display | All six modes draw (the waterfall fills with its history), and all three 3D views (history, spectrum mountains, XY tunnel) |
 | Controls | Arrow keys step time/div through 1-2-5, channel keys, run and stop, single capture stops after one sweep and logs it with a picture, auto-set, cursors |
 | Session log | Notes keep HTML as text; bookmarks carry a picture; session names with spreadsheet formulas and HTML |
@@ -71,6 +73,11 @@ Chromium's fake camera and microphone stand in for audio input.
 | Layout | Every top-bar control can be reached and nothing scrolls sideways at widths from 360 to 1360 pixels (phones, iPad portrait, small laptops); rotating a phone moves the mode bar between the top bar and the display; inside another site's frame the app refuses to start |
 | Persistence | Settings survive a reload; the previous session and its recording are listed |
 | Phone | Pixel 7 emulation: no sideways scroll, the mode bar sits on the display, the controls open as a bottom sheet and close with a tap on the display |
+
+The same tests run against the single file over HTTP (`SPANDA_PAGE=/spanda.html`), except the checks of the
+multi-file site's offline list. `single.test.mjs` opens `spanda.html` from disk (`file://`), as someone would after
+downloading it: the display and worker, the microphone through the audio worklet, the USB scope with the firmware
+carried inside the file, the 3D view, a PNG export and settings kept across a reload.
 
 `screens.test.mjs` takes the screenshots in `docs/screenshots/` at 2× pixel density and checks each view is lit.
 
@@ -101,15 +108,17 @@ Last run on 12 November 2026, in headless Chromium (Playwright) on Linux with Sw
 
 | Suite | Result |
 |---|---|
-| Unit tests (`tests/unit`) | 48 passed |
-| Browser tests (`tests/e2e/app.test.mjs`) | 29 passed |
-| Screenshots (`tests/e2e/screens.test.mjs`) | 2 passed, 15 pictures in `docs/screenshots/` |
+| Unit tests (`tests/unit`) | 50 passed |
+| Browser tests, multi-file site (`app.test.mjs`) | 31 passed |
+| Browser tests, single file over HTTP (`SPANDA_PAGE=/spanda.html`) | 29 passed (the site-only checks do not apply); the video test passed on a rerun after its download wait was raised |
+| Single file opened from disk (`single.test.mjs`) | 1 passed |
+| Screenshots (`screens.test.mjs`) | 2 passed, 16 pictures in `docs/screenshots/` |
 | ESLint | clean |
-| `sw.js` against the shipped files | current |
+| `sw.js` and `spanda.html` against the sources | current |
 
 SwiftShader draws on the CPU, so this machine shows a few frames a second and reading the canvas back can take
-seconds. Tests that depend on drawing wait by polling, with generous limits; two waits that were too short on one
-run were lengthened.
+seconds. Tests that depend on drawing wait by polling, with generous limits; waits that proved too short on a run
+(a single capture's picture, a rotation, a video download) were lengthened.
 
 Three independent reviews (security, the signal engine and renderer, and the interface, inputs and exports) found
 bugs that are now fixed: see the commit "Fix the bugs and security findings from the independent review" and
