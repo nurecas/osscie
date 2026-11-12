@@ -169,7 +169,7 @@ async function pickAudioConfig(format) {
  *   style: 'lab'|'art', format: 'mp4'|'webm'|'gif'|'png', sound: boolean}} o
  * @param {(fraction: number, text: string) => void} onProgress
  * @param {{cancelled: boolean}} token
- * @returns {Promise<{blob: Blob, name: string, notes: string[]}>}
+ * @returns {Promise<{blob: Blob, notes: string[], frames: number, duration: number}>}
  */
 export async function renderVideo(app, o, onProgress, token) {
   const chunks = await Recorder.load(o.sessionId);

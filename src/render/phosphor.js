@@ -50,6 +50,8 @@ export class Phosphor {
     this.points = new Float32Array(4 * 4096);
     this.wf = { cols: 1024, rows: 512, head: 0, data: null };
     this.styleIn = {};
+    /** @type {{x: number, y: number, w: number, h: number}|null} scissor for traces, css pixels */
+    this.clipRect = null;
     this.lost = false;
     this.init();
     if ('addEventListener' in canvas) {
@@ -252,7 +254,8 @@ export class Phosphor {
   /**
    * Draws polylines for one trace slot (0-3 CH1-CH4, 4 MATH, 5 REF).
    * @param {number} slot
-   * @param {{pts: Float32Array, count: number, energy: number}[]} lines css-pixel (x, y) pairs; NaN breaks
+   * @param {{pts: Float32Array, count: number, energy: number, uniform?: boolean}[]} lines css-pixel (x, y) pairs; NaN
+   *   breaks; uniform: brightness even along the path (spectra) instead of by beam speed
    */
   drawLines(slot, lines) {
     if (this.lost || !lines.length) return;
@@ -357,7 +360,7 @@ export class Phosphor {
   /**
    * Builds the final image.
    * @param {{x: number, y: number, w: number, h: number}} grid graticule rectangle in css pixels
-   * @param {{time?: number, waterfall?: boolean, divs?: [number, number]}} [opt]
+   * @param {{time?: number, waterfall?: boolean, divs?: number[], wfColors?: number[], grid?: boolean}} [opt]
    */
   render(grid, opt = {}) {
     if (this.lost) return;

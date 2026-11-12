@@ -2,7 +2,7 @@
 // position), cursors, spectrum axes and peaks, warnings, the file transport, and display gestures.
 
 import { h, icon, clock } from './dom.js';
-import { formatSI, formatReading, stepIn, VDIV_STEPS, TDIV_STEPS, nearestIndex } from '../engine/units.js';
+import { formatSI, stepIn, VDIV_STEPS, TDIV_STEPS, nearestIndex } from '../engine/units.js';
 import { MATH } from '../engine/core.js';
 
 const CH_VAR = ['--ch1', '--ch2', '--ch3', '--ch4', '--math'];

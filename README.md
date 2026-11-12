@@ -1,0 +1,83 @@
+# Spanda · web oscilloscope
+
+**Spanda** (Sanskrit: vibration, pulse) is an oscilloscope that runs in the browser, with a physically based
+phosphor glow. It reads USB oscilloscopes, audio interfaces, microphones, audio files, USB serial and Bluetooth
+boards, keeps a log of every session, and exports images, video, data and the log itself.
+Nothing is uploaded: signals, sessions and exports stay on your device.
+
+![Spanda showing a breathing AM wave and a ringing square](docs/screenshots/time.png)
+
+## What it does
+
+- **Display modes:** Time (Y-T) with intensity grading, XY for Lissajous figures and oscilloscope music, Ring (each
+  cycle around a circle, with a strobe-tuner mode), Spectrum (FFT), Waterfall, and a 3D view (sweep history,
+  spectrum mountains, XY tunnel) with particles.
+- **A real instrument:** edge trigger with noise rejection, holdoff and sub-sample positioning; auto, normal and
+  single; roll mode; averaging; math channel; reference trace; cursors; twelve automatic readings plus phase.
+- **A beam that glows like a tube:** each segment is a gaussian beam integrated over its path, so brightness
+  follows how long the beam stays. Persistence, bloom and six phosphor palettes.
+- **Session log:** inputs, every settings change, readings each second, warnings, notes, bookmarks with
+  pictures, captures and exports, stored in the browser. Optional raw recording for replay and render-later video.
+- **Exports:** PNG (the settings embedded inside; drop it back onto Spanda to restore them), JPEG, WebP, SVG
+  (also for pen plotters), up to 8K; live video with sound; frame-perfect MP4 or WebM with audio, GIF or PNG
+  frames from a recording; CSV, WAV and JSON data; the session as JSON, CSV, a Markdown notebook or a ZIP;
+  presets as files or share links.
+- **Works offline** once loaded, and installs as an app.
+
+## Inputs
+
+| Input | Connection | Works in |
+|---|---|---|
+| Demo signals | built in | every browser |
+| Microphone or audio interface | built-in, USB-C or USB audio, headset adapter | every browser, including iPhone and iPad |
+| Audio file | WAV, MP3, FLAC, OGG | every browser |
+| Tab or system audio | another tab's sound | Chrome and Edge on computers |
+| USB oscilloscope | Hantek 6022BE, 6022BL, SainSmart DDS120 | Chrome and Edge on Windows, macOS, Linux, ChromeOS, Android |
+| USB serial board | Raspberry Pi Pico, Arduino, ESP32 | Chrome and Edge, Chrome 148+ on Android, Firefox 151+ on computers |
+| Bluetooth board | ESP32, nRF52 (Nordic UART) | Chrome and Edge on Windows, macOS, Android, ChromeOS |
+| Data file | CSV | every browser |
+
+### USB oscilloscopes
+
+Spanda loads sigrok's open-source **fx2lafw** firmware into the scope's memory (checked against its SHA-256 first),
+the scope restarts, and you select it a second time. Nothing is written to the scope permanently.
+
+- **Windows:** install the WinUSB driver with [Zadig](https://zadig.akeo.ie) for USB ID `04B4 6022` (BL: `04B4 602A`),
+  connect in Spanda, then install WinUSB again for the restarted scope, `1D50 608E`. Windows remembers both.
+- **macOS:** nothing to install.
+- **Linux:** a udev rule for those IDs (the in-app setup guide has it ready to copy).
+
+### Your own hardware
+
+Any microcontroller can stream to Spanda with the [Spanda protocol](docs/PROTOCOL.md) (binary frames with a CRC,
+or Arduino-plotter-style text). Sketches for Arduino Uno, Raspberry Pi Pico and ESP32 Bluetooth are in
+[`firmware/`](firmware/README.md).
+
+**Safety:** never measure mains. USB scopes and audio inputs share ground with your computer.
+
+## Publish on GitHub Pages
+
+The repository is the site; there is no build step.
+
+1. Settings → Pages → *Build and deployment* → Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**.
+2. Pages needs a public repository on the free plan (or a paid plan for a private one).
+3. The site appears at `https://<user>.github.io/<repo>/` (or under your custom domain).
+
+## Develop
+
+```bash
+npm run serve          # http://localhost:8080 (any static server works)
+npm run test:unit      # Node: engine, protocols, formats, settings validation
+npm run test:e2e       # Playwright + headless Chromium: the app with simulated devices
+node tools/build-sw.mjs  # after changing shipped files: refresh the offline cache list
+```
+
+The code is plain ES modules with no bundler: `src/engine` (signal processing in a worker), `src/render` (WebGL2
+phosphor and the three.js view), `src/sources` (inputs), `src/session`, `src/export`, `src/ui`, `src/app`.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md) and [docs/QA.md](docs/QA.md).
+
+## Licences
+
+Spanda is MIT licensed (see `LICENSE`). It ships three.js, mp4-muxer, webm-muxer and gifenc (MIT), Lucide icons
+(ISC), the Inter, JetBrains Mono and Montserrat Alternates fonts (SIL OFL) and sigrok's fx2lafw firmware
+(GPL-2.0-or-later); details in [vendor/LICENSES.md](vendor/LICENSES.md).

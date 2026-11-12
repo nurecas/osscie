@@ -94,7 +94,7 @@ export function select(b, path, options, o = {}) {
  * @param {Binder} b
  * @param {string} path
  * @param {{seq?: number[], step?: number, min?: number, max?: number, unit?: string, format?: (v: number) => string,
- *   label?: string, digits?: number}} o
+ *   label?: string, digits?: number, next?: (v: number, dir: number) => number}} o
  */
 export function stepper(b, path, o) {
   const fmt = o.format || ((v) => formatSI(v, o.unit || '', o.digits || 3));

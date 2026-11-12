@@ -1,6 +1,6 @@
 // The control panel: source, channels, timebase and trigger, display, measure and cursors.
 
-import { h, icon } from './dom.js';
+import { h } from './dom.js';
 import { row, segmented, toggle, select, stepper, slider, numberField, button, section } from './controls.js';
 import { VDIV_STEPS, TDIV_STEPS, formatSI } from '../engine/units.js';
 import { MATH } from '../engine/core.js';
