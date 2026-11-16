@@ -151,6 +151,8 @@ export class HantekSource {
   /** @param {() => any} getSettings sources.hantek settings @param {() => number} getWindow display window in s */
   constructor(getSettings, getWindow) {
     this.kind = 'usb';
+    this.rangeWait = -Infinity;
+    this.widenedAt = [-Infinity, -Infinity];
     this.getSettings = getSettings;
     this.getWindow = getWindow;
     this.running = false;
@@ -248,6 +250,8 @@ export class HantekSource {
     const s = this.getSettings();
     this.curRate = this.rate();
     this.curGain = [s.gain[0], s.gain[1]];
+    this.rangeWait = -Infinity; // auto range watches afresh from each (re)start
+    this.rangeStat = null;
     await this.ctrl(H.REQ.RATE, H.rateReg(this.curRate));
     await this.ctrl(H.REQ.VDIV_CH1, s.gain[0]);
     await this.ctrl(H.REQ.VDIV_CH2, s.gain[1]);
@@ -282,8 +286,9 @@ export class HantekSource {
           if (r.status !== 'ok' || !r.data || !r.data.byteLength) continue;
           const bytes = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
           const zero = this.zero[this.curGain[0]] ? [this.zero[this.curGain[0]][0], this.zero[this.curGain[1]][1]] : [0, 0];
-          const { data, clip } = H.decode(bytes, this.curGain, zero);
+          const { data, clip, peak } = H.decode(bytes, this.curGain, zero);
           this.onBlock({ fs: this.curRate, data, clip, gap: highRate });
+          this.autoRange(peak, clip);
           failures = 0;
         }
         await Promise.allSettled(inflight);
@@ -295,6 +300,41 @@ export class HantekSource {
         if (failures > 5) { this.running = false; this.onEvent({ type: 'disconnected', message: 'The scope stopped responding.' }); break; }
         await sleep(200);
       }
+    }
+  }
+
+  /**
+   * Auto range, like a meter's: a channel that clips moves to the next wider range at once; one whose peaks
+   * stayed within 80 % of the next narrower range for 1.5 s moves there, for finer steps, but not within 5 s of
+   * having to widen (so a bursty signal does not make the range hunt). The change goes to the settings
+   * (onEvent 'range'), which restart the acquisition with it.
+   * @param {number[]} peak largest |volts| per channel in this block @param {boolean[]} clip
+   */
+  autoRange(peak, clip) {
+    const now = performance.now();
+    if (!this.getSettings().autoRange || now - this.rangeWait < 3000) return;
+    const order = H.GAINS.map((g) => g.reg); // widest first
+    this.rangeStat ||= [{ peak: 0, since: now }, { peak: 0, since: now }];
+    const want = [...this.curGain];
+    for (let c = 0; c < 2; c++) {
+      const i = order.indexOf(this.curGain[c]), st = this.rangeStat[c];
+      if (clip[c]) {
+        if (i > 0) want[c] = order[i - 1];
+        this.widenedAt[c] = now;
+        st.peak = 0; st.since = now;
+        continue;
+      }
+      if (peak[c] > st.peak) st.peak = peak[c];
+      if (now - st.since >= 1500) {
+        const calm = now - this.widenedAt[c] >= 5000;
+        if (calm && i < order.length - 1 && st.peak < 0.4 * H.rangeOf(order[i + 1])) want[c] = order[i + 1];
+        st.peak = 0; st.since = now;
+      }
+    }
+    if (want[0] !== this.curGain[0] || want[1] !== this.curGain[1]) {
+      this.rangeWait = now; // until the acquisition restarts with the new ranges (3 s at most)
+      this.rangeStat = null;
+      this.onEvent({ type: 'range', gain: want });
     }
   }
 

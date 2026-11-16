@@ -139,6 +139,11 @@ export class App {
     this.applyAll();
     const paths = changes.map((c) => c.path);
     if (paths.includes('mode')) this.onMode();
+    if (origin === 'user' && paths.some((p) => p.startsWith('sources.hantek.gain')) && this.store.get('sources.hantek.autoRange')) {
+      // a range chosen by hand stays: auto range would undo it
+      this.store.set('sources.hantek.autoRange', false, 'auto range');
+      toast('Auto range is off, so the range you chose stays. Turn it back on under Input.');
+    }
     if (paths.some((p) => p.startsWith('sources.'))) this.sources.configure();
     if (paths.includes('time.tdiv') && this.sources.current && this.sources.current.kind === 'usb') this.sources.configure();
     if (paths.some((p) => /^(ch\.\d\.(vdiv|offset)|time\.|mode|fft\.)/.test(p))) this.engine.clear();

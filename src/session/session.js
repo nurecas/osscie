@@ -4,6 +4,7 @@
 import * as DB from './db.js';
 import { formatSI } from '../engine/units.js';
 import { MATH } from '../engine/core.js';
+import { GAINS } from '../sources/hantekProtocol.js';
 
 const MAX_DATA_CHARS = 20000;
 const SETTING_NAMES = {
@@ -12,6 +13,7 @@ const SETTING_NAMES = {
   'trig.hyst': 'Noise reject', 'trig.holdoff': 'Holdoff', 'acq.avg': 'Averaging', 'disp.palette': 'Phosphor',
   'disp.persist': 'Persistence', 'disp.infinite': 'Infinite persistence', 'disp.grading': 'Intensity grading',
   'math.on': 'Math', 'math.op': 'Math operation', 'cursors.on': 'Cursors', 'fft.size': 'FFT points', 'fft.window': 'FFT window',
+  'sources.hantek.gain': 'Scope range (CH1, CH2)', 'sources.hantek.autoRange': 'Auto range',
 };
 const UNITS = { vdiv: 'V', offset: 'V', 'time.tdiv': 's', 'trig.level': 'V', 'trig.holdoff': 's', 'disp.persist': 's', 'ring.ref': 'Hz', 'fft.fmax': 'Hz', bwl: 'Hz' };
 
@@ -27,6 +29,7 @@ function labelOf(path) {
 
 function valueText(path, v) {
   if (typeof v === 'boolean') return v ? 'on' : 'off';
+  if (path === 'sources.hantek.gain' && Array.isArray(v)) return v.map((r) => (GAINS.find((g) => g.reg === r) || { label: String(r) }).label).join(', ');
   if (typeof v === 'number') {
     const key = Object.keys(UNITS).find((k) => path === k || path.endsWith(`.${k}`));
     return key ? formatSI(v, UNITS[key], 4) : String(Number(v.toPrecision(6)));

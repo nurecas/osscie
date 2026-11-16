@@ -82,6 +82,11 @@ or Arduino-plotter-style text). Sketches for Arduino Uno, Raspberry Pi Pico and 
 Choosing a factor above ×10 asks for a safety confirmation first. Never connect mains directly to a USB scope, an
 audio input or a board: they share ground with your computer.
 
+**Clipping:** when a signal is past an input's range, a notice on the display names the channel; click it for what
+to do, including the probe factor for 120 V and 230 V mains (×50 and ×100 on the USB scope). The USB scope's
+**auto range** (on by default) moves a channel to a wider range as soon as it clips and to a finer one when the
+signal is small; choosing a range yourself turns it off.
+
 ## One file or the full site
 
 `osscie.html` is the whole app in one file: scripts, styles, fonts, the signal worker and the USB scope firmware

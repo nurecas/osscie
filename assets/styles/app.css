@@ -139,7 +139,11 @@ button { cursor: pointer; }
 .ov-scales { position: absolute; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ov-tag { padding: 3px 8px; border-radius: 7px; background: rgba(8, 7, 11, 0.6); border: 1px solid var(--line); white-space: nowrap; }
 .ov-tag b { font-weight: 500; }
-.ov-warn { position: absolute; padding: 4px 9px; border-radius: 7px; background: color-mix(in srgb, var(--err) 18%, rgba(8, 7, 11, 0.8)); color: var(--err); border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); }
+.ov-warn { position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 7px; background: color-mix(in srgb, var(--err) 18%, rgba(8, 7, 11, 0.8)); color: var(--err); border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); font: inherit; pointer-events: auto; cursor: pointer; }
+.ov-warn:hover { background: color-mix(in srgb, var(--err) 28%, rgba(8, 7, 11, 0.85)); }
+.ov-warn-more { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.clip-table td, .clip-table th { padding: 5px 10px 5px 0; text-align: left; border-bottom: 1px solid var(--line); font-size: 13px; }
+.clip-table th { color: var(--muted); font-weight: 600; }
 
 .marker { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
   font: 600 10px/1 var(--mono); color: #0b0a0e; user-select: none; }

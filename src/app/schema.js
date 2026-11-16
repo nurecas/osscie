@@ -163,6 +163,7 @@ export const SETTINGS = obj({
     hantek: obj({
       rate: oneOf(1e6, HANTEK_RATES), auto: bool(true),
       gain: arr([oneOf(1, [1, 2, 5, 10]), oneOf(1, [1, 2, 5, 10])]),
+      autoRange: bool(true),
       coupling: arr([oneOf('dc', ['dc', 'ac']), oneOf('dc', ['dc', 'ac'])]),
       cal: oneOf(1, [0, 1, 10, 50]),
     }),

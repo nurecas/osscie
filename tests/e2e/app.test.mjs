@@ -454,7 +454,7 @@ describe('desktop app', () => {
     assert.deepEqual(errors, []);
   });
 
-  test('Hantek 6022BE over WebUSB: firmware upload, second pick, streaming, range change', async () => {
+  test('Hantek 6022BE over WebUSB: firmware upload, second pick, streaming, auto range, clipping help', async () => {
     await reset(page);
     await connectVia(page, 'USB oscilloscope');
     await page.getByRole('button', { name: 'Select the scope' }).waitFor({ timeout: 20000 });
@@ -466,15 +466,48 @@ describe('desktop app', () => {
     await page.getByRole('button', { name: 'Select the scope' }).click();
     const s = await waitFor(async () => { const x = await live(page); return { ok: x.state === 'live' && x.kind === 'usb', ...x }; }, 'Hantek');
     assert.equal(s.label, 'Hantek 6022BE');
-    const m1 = await settledFreq(page, 0, 1000, 10, '1 kHz sine on CH1');
-    assert.ok(near(m1.pp, 4, 0.15), `CH1 pk-pk ${m1.pp}`);
+    await settledFreq(page, 0, 1000, 10, '1 kHz sine on CH1');
+    // the first sweeps still hold the moment the scope started: wait for a full window of signal
+    await waitFor(async () => { const m = await meas(page, 0); return { ok: !!m && near(m.pp, 4, 0.15) && near(m.freq, 1000, 10), pp: m && m.pp }; }, 'CH1 at 4 V pk-pk');
     await settledFreq(page, 1, 250, 4, '250 Hz square on CH2');
-    const starts = await page.evaluate(() => window.__mock.usb.starts);
-    await page.evaluate(() => window.osscie.store.set('sources.hantek.gain.0', 2));
-    await waitFor(async () => { const n = await page.evaluate(() => window.__mock.usb.starts); return { ok: n > starts, n }; }, 'acquisition restart');
+    const gains = () => page.evaluate(() => window.osscie.store.get('sources.hantek.gain'));
+    // auto range (on by default) narrows both channels to ±2.5 V: the ±2 V sine and the ±1 V square fit it
+    await waitFor(async () => { const g = await gains(); return { ok: g[0] === 2 && g[1] === 2, g }; }, 'auto range narrows to ±2.5 V', 20000);
     await sleep(1500);
     const m2 = await meas(page, 0);
     assert.ok(near(m2.pp, 4, 0.15), `CH1 pk-pk on ±2.5 V ${m2.pp}`);
+    // forced onto ±0.5 V the sine clips: auto range widens step by step until it fits again
+    await page.evaluate(() => window.osscie.store.set('sources.hantek.gain.0', 10, 'test'));
+    await waitFor(async () => { const g = await gains(); return { ok: g[0] === 2, g }; }, 'auto range widens back to ±2.5 V', 20000);
+    // a range chosen by hand stays: auto range turns off, the acquisition restarts on ±5 V
+    const starts = await page.evaluate(() => window.__mock.usb.starts);
+    await page.evaluate(() => window.osscie.store.set('sources.hantek.gain.0', 1));
+    await waitFor(async () => { const n = await page.evaluate(() => window.__mock.usb.starts); return { ok: n > starts, n }; }, 'acquisition restart');
+    assert.equal(await page.evaluate(() => window.osscie.store.get('sources.hantek.autoRange')), false, 'auto range off after a manual range');
+    await sleep(2500);
+    assert.equal((await gains())[0], 1, 'the chosen range stays');
+    const m3 = await meas(page, 0);
+    assert.ok(near(m3.pp, 4, 0.15), `CH1 pk-pk on ±5 V ${m3.pp}`);
+    // clipping shows a notice that explains what to do, with the probe factors for mains
+    await page.evaluate(() => window.osscie.store.set('sources.hantek.gain.0', 10));
+    const notice = page.getByRole('button', { name: /CH1 clipping/ });
+    await notice.waitFor({ timeout: 20000 });
+    await notice.click();
+    const dlg = page.locator('dialog[open]');
+    await dlg.getByRole('heading', { name: 'The input is clipping' }).waitFor();
+    const text = await dlg.innerText();
+    assert.ok(/×10/.test(text) && /isolated high-voltage differential probe/.test(text), 'advice for the scope and for mains');
+    assert.deepEqual(await dlg.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.innerText.replace(/\s+/g, ' ').trim())),
+      ['USB scope, ±5 V ×50 ×100', 'Audio line input, about ±1 V ×200 ×500']);
+    await dlg.getByRole('button', { name: 'Turn on auto range' }).click();
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await waitFor(async () => { const g = await gains(); return { ok: g[0] === 2, g }; }, 'auto range fixes the clipping', 20000);
+    await page.waitForFunction(() => document.querySelector('.ov-warn').hidden, null, { timeout: 20000 });
+    const log = await waitFor(async () => {
+      const list = await page.evaluate(() => window.osscie.session.entries.filter((e) => e.type === 'settings').map((e) => ({ msg: e.msg, by: e.data && e.data.by })));
+      return { ok: list.some((e) => /Scope range \(CH1, CH2\) ±[\d.]+ V, ±[\d.]+ V → ±[\d.]+ V, ±[\d.]+ V/.test(e.msg) && /auto range/.test(e.by)), list };
+    }, 'the session log names the range changes and who made them', 10000);
+    assert.ok(log.ok);
     assert.equal(await page.evaluate(() => window.__xss), undefined, 'device strings never parsed as HTML');
     await page.evaluate(() => window.osscie.sources.disconnect());
     assert.deepEqual(errors, []);

@@ -161,6 +161,10 @@ export class Sources {
     const active = src === this.current;
     if (!active && src !== this.pending && src !== this.starting) return;
     if (e.type === 'info') { toast(e.message); return; }
+    if (e.type === 'range') {
+      if (active) app.store.patch({ sources: { hantek: { gain: e.gain } } }, 'auto range');
+      return;
+    }
     if (e.type === 'warning') {
       app.session.log('warning', e.message);
       if (performance.now() - this.warned > 4000) { this.warned = performance.now(); toast(e.message, { kind: 'warn' }); }

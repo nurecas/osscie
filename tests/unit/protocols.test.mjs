@@ -81,11 +81,13 @@ test('hantek: tables match the firmware and driver', () => {
 
 test('hantek: decode bytes to volts and flag clipping', () => {
   const bytes = Uint8Array.of(0, 128, 255, 127, 128, 255);
-  const { data, clip } = H.decode(bytes, [1, 10]);
+  const { data, clip, peak } = H.decode(bytes, [1, 10]);
   assert.ok(Math.abs(data[0][0] + 5) < 1e-6, 'byte 0 at ±5 V range is -5 V');
   assert.ok(Math.abs(data[0][1] - 5) < 1e-6, 'byte 255 is +5 V');
   assert.ok(Math.abs(data[1][0] - (128 / 255 - 0.5)) < 1e-6);
   assert.deepEqual(clip, [true, true]);
+  assert.ok(Math.abs(peak[0] - 5) < 1e-6 && Math.abs(peak[1] - 0.5) < 1e-6, `largest |volts| per channel: ${peak}`);
+  assert.deepEqual(H.decode(Uint8Array.of(100, 128, 30, 128), [1, 1]).peak.map((v) => Math.round(v * 1000)), [3824, 20]);
 });
 
 test('hantek: firmware steps and shipped firmware hashes', async () => {
@@ -127,4 +129,73 @@ test('serial: a rate change needs to repeat before the stream switches', () => {
   assert.equal(more.length, 1, 'a steady new rate is taken on its third frame');
   assert.equal(more[0].fs, 1000);
   assert.equal(more[0].gap, true);
+});
+
+test('hantek auto range: widens a clipping channel at once, narrows a small one after 1.5 s, one step at a time', async () => {
+  const { HantekSource } = await import('../../src/sources/devices.js');
+  const real = performance.now;
+  let t = 1000;
+  performance.now = () => t;
+  try {
+    const settings = { autoRange: true };
+    const events = [];
+    const src = new HantekSource(() => settings, () => 0.01);
+    src.onEvent = (e) => events.push(e);
+    const restarted = (gain) => { src.curGain = gain; src.rangeWait = -Infinity; src.rangeStat = null; events.length = 0; };
+
+    // CH1 clips on ±0.5 V: the next wider range, ±1 V, at once; CH2 is left alone for now
+    restarted([10, 1]);
+    src.autoRange([0.5, 2], [true, false]);
+    assert.deepEqual(events, [{ type: 'range', gain: [5, 1] }]);
+    // nothing more until the acquisition restarts with it
+    src.autoRange([0.5, 2], [true, false]);
+    assert.equal(events.length, 1);
+
+    // a small CH1 on ±5 V narrows after 1.5 s, by one step; CH2 at 2.1 V stays (80 % of ±2.5 V is 2 V)
+    const fresh = new HantekSource(() => settings, () => 0.01);
+    fresh.onEvent = (e) => events.push(e);
+    fresh.curGain = [1, 1];
+    events.length = 0;
+    fresh.autoRange([0.3, 2.1], [false, false]);
+    t += 1000;
+    fresh.autoRange([0.3, 2.1], [false, false]);
+    assert.equal(events.length, 0, 'not before 1.5 s');
+    t += 600;
+    fresh.autoRange([0.3, 2.1], [false, false]);
+    assert.deepEqual(events, [{ type: 'range', gain: [2, 1] }]);
+
+    // after having to widen, a channel waits 5 s before it narrows again: a bursty signal does not make it hunt
+    restarted([2, 1]);
+    src.widenedAt = [t - 1000, -Infinity];
+    src.autoRange([0.1, 4], [false, false]);
+    t += 1600;
+    src.autoRange([0.1, 4], [false, false]);
+    assert.equal(events.length, 0, 'held after widening');
+    t += 3000;
+    src.autoRange([0.1, 4], [false, false]);
+    t += 1600;
+    src.autoRange([0.1, 4], [false, false]);
+    assert.deepEqual(events, [{ type: 'range', gain: [5, 1] }], 'narrows once calm');
+
+    // the widest range cannot widen further, the narrowest cannot narrow, and nothing happens with auto range off
+    restarted([1, 10]);
+    src.autoRange([6, 0.1], [true, false]);
+    t += 2000;
+    src.autoRange([6, 0.1], [true, false]);
+    assert.equal(events.length, 0);
+    settings.autoRange = false;
+    restarted([10, 10]);
+    src.autoRange([1, 1], [true, true]);
+    assert.equal(events.length, 0);
+
+    // a range change that never arrives does not stop auto range for good
+    settings.autoRange = true;
+    src.autoRange([1, 1], [true, true]);
+    assert.deepEqual(events.at(-1), { type: 'range', gain: [5, 5] });
+    t += 3100;
+    src.autoRange([1, 1], [true, true]);
+    assert.equal(events.length, 2);
+  } finally {
+    performance.now = real;
+  }
 });

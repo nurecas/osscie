@@ -93,9 +93,9 @@
       <h4>Linux</h4>
       <p>Allow your user to reach the scope with a udev rule. Help → Inputs and setup has it ready to copy.</p>
       <h4>Ranges</h4>
-      <p>About ±5 V with a ×1 probe, ±50 V with ×10: set the channel's probe to match. <b>Calibrate zero</b> with the probes grounded for accurate DC levels.</p>
+      <p>About ±5 V with a ×1 probe, ±50 V with ×10: set the channel's probe to match. <b>Auto range</b> widens a range that clips and narrows one that is too coarse. <b>Calibrate zero</b> with the probes grounded for accurate DC levels.</p>
       <h4>Mains and above</h4>
-      <p>Only through an isolated high-voltage differential probe rated for it, with the probe factor set to match (×20 to ×1000, up to 1 kV/div).</p>
+      <p>Only through an isolated high-voltage differential probe rated for it, set to at least ×50 for 120 V or ×100 for 230 V, with the probe factor in Osscie set to match.</p>
     </div>
   </div>
   <p class="note"><b>Your own boards:</b> any microcontroller can stream over USB serial or Bluetooth, as text lines like
@@ -196,17 +196,17 @@
       lethal shock. For mains (100 to 240 V) and above, use an isolated high-voltage differential probe rated for the
       voltage and its category, and set the channel's probe factor to match. Osscie asks you to confirm this the first
       time you choose a factor above ×10.</p>
-      <p>Stay inside the input range: about ±5 V for the Hantek 6022 with a ×1 probe, about ±1 V for line inputs, 0 to
-      3.3 V for most microcontroller pins. A battery-powered laptop is safer when you are unsure about grounds.</p>
+      <p>Stay inside the input range: about ±5 V for the Hantek 6022 (×1 probe), ±1 V for line inputs, 0 to 3.3 V for
+      most boards. A laptop on battery is safer when you are unsure about grounds.</p>
       <h3>Privacy</h3>
-      <p>Nothing is uploaded and nothing is tracked. Settings and sessions live in this browser's storage; delete them
-      from the session log. Images can leave out the session and input names.</p>
+      <p>Nothing is uploaded or tracked. Settings and sessions stay in this browser; delete them from the session log.</p>
     </div>
   </div>
   <h3>If something does not work</h3>
   <dl class="faq">
     <dt>The scope does not appear</dt><dd>Use Chrome or Edge. On Windows install WinUSB with Zadig for both USB IDs; on Linux add the udev rule. Close other scope software.</dd>
-    <dt>It asks for the scope a second time</dt><dd>That is expected: the firmware has just started and the scope came back under a new ID.</dd>
+    <dt>It asks for the scope twice</dt><dd>Expected: the firmware has started and the scope came back under a new ID.</dd>
+    <dt>The display says clipping</dt><dd>The signal is past the input's range: click the notice to see what to do.</dd>
     <dt>The microphone shows nothing</dt><dd>Allow the microphone in the address bar and check the input in Controls. Audio inputs show changes, not steady voltages.</dd>
     <dt>The display stutters</dt><dd>Turn on hardware acceleration in the browser's settings, close heavy tabs, or lower bloom and persistence in Display.</dd>
     <dt>A Bluetooth board is not found</dt><dd>Use Chrome or Edge; on a Mac allow the browser under Privacy → Bluetooth. If it still refuses from a file on disk, use a hosted copy.</dd>

@@ -146,13 +146,14 @@ export function panel(app) {
     return [
       row('Sample rate', toggle(b, 'sources.hantek.auto', 'Follow the timebase')),
       row('', rateSel),
+      row('Auto range', toggle(b, 'sources.hantek.autoRange', 'Widen when it clips'), 'Like a meter: a wider range as soon as a channel clips, a finer one when the signal is small'),
       row('CH1 range', select(b, 'sources.hantek.gain.0', GAINS.map((g) => ({ value: g.reg, label: g.label })))),
       row('CH2 range', select(b, 'sources.hantek.gain.1', GAINS.map((g) => ({ value: g.reg, label: g.label })))),
       prof && prof.coupling ? row('CH1 coupling', segmented(b, 'sources.hantek.coupling.0', [{ value: 'dc', label: 'DC' }, { value: 'ac', label: 'AC' }], { small: true })) : null,
       prof && prof.coupling ? row('CH2 coupling', segmented(b, 'sources.hantek.coupling.1', [{ value: 'dc', label: 'DC' }, { value: 'ac', label: 'AC' }], { small: true })) : null,
       row('Probe check', select(b, 'sources.hantek.cal', CAL_OUT.map((c) => ({ value: c.reg, label: c.label }))), 'Frequency of the square wave on the scope\'s calibration terminal, for compensating ×10 probes.'),
       h('div.btn-row', null, cal),
-      h('p.note', { text: 'Ranges are the scope\'s own; with a ×10 probe set the channel\'s probe to ×10 below.' }),
+      h('p.note', { text: 'Ranges are the scope\'s own (±5 V at most); with a ×10 probe set the channel\'s probe to ×10 below. For mains and above, use an isolated high-voltage probe.' }),
     ];
   }
 

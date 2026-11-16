@@ -2,6 +2,7 @@
 // position), cursors, spectrum axes and peaks, warnings, the file transport, and display gestures.
 
 import { h, icon, clock, wheelSteps } from './dom.js';
+import { explainClipping } from './safety.js';
 import { formatSI, stepIn, VDIV_STEPS, TDIV_STEPS, nearestIndex } from '../engine/units.js';
 import { MATH } from '../engine/core.js';
 
@@ -17,7 +18,10 @@ export function overlay(app) {
   const stState = h('span.state', { text: '—' }), stRate = h('span'), stTrig = h('span');
   status.append(stState, stRate, stTrig);
   const scalesL = h('div.ov-scales'), scalesR = h('div.ov-scales');
-  const warn = h('div.ov-warn', { hidden: true });
+  let clippedNow = [];
+  const warnText = h('span');
+  const warn = h('button.ov-warn', { type: 'button', hidden: true, onclick: () => explainClipping(app, clippedNow) },
+    icon('triangle-alert', 14), warnText, h('span.ov-warn-more', { text: 'What to do' }));
   const levelLine = h('div.level-line');
   const axes = h('div');
   const peaks = h('div');
@@ -369,7 +373,7 @@ export function overlay(app) {
     stTrig.textContent = cls === 'trig' && st.trigRate > 0 && s.mode === 'yt' ? `${formatSI(st.trigRate, 'Hz')}` : '';
     const clipped = st.clip.map((v, c) => (v ? `CH${c + 1}` : '')).filter(Boolean);
     warn.hidden = !clipped.length;
-    if (clipped.length) warn.textContent = `${clipped.join(', ')} clipping: the input is past its range`;
+    if (clipped.length) { clippedNow = clipped; warnText.textContent = `${clipped.join(', ')} clipping`; }
     // spectrum peaks
     if ((s.mode === 'fft') && s.fft.peaks && app.scope.lastSpectra) {
       const sp = app.scope.lastSpectra;

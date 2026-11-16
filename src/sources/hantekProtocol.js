@@ -100,15 +100,17 @@ export function decode(bytes, gains, zero = [0, 0]) {
   const a = new Float32Array(n), b = new Float32Array(n);
   const ra = rangeOf(gains[0]), rb = rangeOf(gains[1]);
   const ka = ra / 255, kb = rb / 255, ca = ra / 2 + zero[0], cb = rb / 2 + zero[1];
-  let clipA = false, clipB = false;
+  let clipA = false, clipB = false, pa = 0, pb = 0;
   for (let i = 0; i < n; i++) {
     const x = bytes[2 * i], y = bytes[2 * i + 1];
     if (x === 0 || x === 255) clipA = true;
     if (y === 0 || y === 255) clipB = true;
-    a[i] = x * ka - ca;
-    b[i] = y * kb - cb;
+    const va = x * ka - ca, vb = y * kb - cb;
+    a[i] = va; b[i] = vb;
+    if (va > pa) pa = va; else if (-va > pa) pa = -va;
+    if (vb > pb) pb = vb; else if (-vb > pb) pb = -vb;
   }
-  return { data: [a, b], clip: [clipA, clipB] };
+  return { data: [a, b], clip: [clipA, clipB], peak: [pa, pb] };
 }
 
 /** Lowercase hex SHA-256 of bytes (WebCrypto). */
