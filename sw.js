@@ -78,7 +78,7 @@ const FILES = {
   "vendor/three.min.js": "60e80710a762bd35daeeded8ea9dcaa161dc8ec122789dc0baad3835b9cf2b0f",
   "vendor/media.min.js": "d3ce6a4f63b1efd4a3ecba8042bf3acabc91eee870aa3238522fca8bf2bff848"
 };
-const SCOPE = new URL('./', self.location).pathname; // e.g. /temptests/
+const SCOPE = new URL('./', self.location).pathname; // e.g. /osscie/
 
 self.addEventListener('install', (e) => {
   // straight from the network, never from the HTTP cache, which can hold the previous version after a deploy

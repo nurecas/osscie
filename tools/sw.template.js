@@ -7,7 +7,7 @@
 
 const CACHE = 'osscie-__VERSION__';
 const FILES = __FILES__;
-const SCOPE = new URL('./', self.location).pathname; // e.g. /temptests/
+const SCOPE = new URL('./', self.location).pathname; // e.g. /osscie/
 
 self.addEventListener('install', (e) => {
   // straight from the network, never from the HTTP cache, which can hold the previous version after a deploy
