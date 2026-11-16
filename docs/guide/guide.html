@@ -94,13 +94,13 @@
       <p>Allow your user to reach the scope with a udev rule. Help → Inputs and setup has it ready to copy.</p>
       <h4>Ranges</h4>
       <p>About ±5 V with a ×1 probe, ±50 V with ×10: set the channel's probe to match. <b>Calibrate zero</b> with the probes grounded for accurate DC levels.</p>
+      <h4>Mains and above</h4>
+      <p>Only through an isolated high-voltage differential probe rated for it, with the probe factor set to match (×20 to ×1000, up to 1 kV/div).</p>
     </div>
   </div>
-  <h3>Your own boards</h3>
-  <p>Any microcontroller can stream to Osscie over USB serial or Bluetooth: plain text lines like the Arduino Serial
-  Plotter's (<code>1.23,4.56</code>), or Osscie's binary frames for speed. Sketches for Arduino Uno, Raspberry Pi
-  Pico and ESP32 come with the project. The input picker says what works in your browser, with a setup guide for
-  each input.</p>
+  <p class="note"><b>Your own boards:</b> any microcontroller can stream over USB serial or Bluetooth, as text lines like
+  the Arduino Serial Plotter's (<code>1.23,4.56</code>) or as binary frames. Sketches for Arduino Uno, Raspberry Pi Pico
+  and ESP32 come with the project.</p>
   <footer class="foot"><span>Osscie · guide</span><span>3</span></footer>
 </section>
 
@@ -146,7 +146,8 @@
     <figure><img src="../screenshots/3d-history.jpg" alt=""><figcaption><b>3D</b> recent sweeps in depth, with sparks.</figcaption></figure>
     <figure><img src="../screenshots/3d-spectrum.jpg" alt=""><figcaption><b>3D spectrum</b> mountains of the spectrum over time.</figcaption></figure>
   </div>
-  <p class="note">Ring (each cycle around a circle, or a strobe-tuner) and an XY tunnel in 3D complete the set.</p>
+  <p class="note">Ring (each cycle around a circle, or a strobe-tuner) and an XY tunnel in 3D complete the set. Under
+  Display, choose a palette or your own colour for each trace.</p>
   <footer class="foot"><span>Osscie · guide</span><span>4</span></footer>
 </section>
 
@@ -190,8 +191,11 @@
       Android with Chrome reaches everything (USB with an OTG adapter). iPhone and iPad take audio inputs, files and the
       demo; Apple's browsers cannot reach USB or Bluetooth devices.</p>
       <h3>Safety</h3>
-      <p class="warn"><b>Never measure mains</b> or anything connected to it. USB scopes and audio inputs share ground
-      with your computer, so a ground clip on the wrong point can short a circuit through it.</p>
+      <p class="warn"><b>Never connect mains directly</b> to a USB scope, an audio input or a board. They share ground
+      with your computer, so a ground clip on the wrong point can short a circuit through it, start a fire or give a
+      lethal shock. For mains (100 to 240 V) and above, use an isolated high-voltage differential probe rated for the
+      voltage and its category, and set the channel's probe factor to match. Osscie asks you to confirm this the first
+      time you choose a factor above ×10.</p>
       <p>Stay inside the input range: about ±5 V for the Hantek 6022 with a ×1 probe, about ±1 V for line inputs, 0 to
       3.3 V for most microcontroller pins. A battery-powered laptop is safer when you are unsure about grounds.</p>
       <h3>Privacy</h3>

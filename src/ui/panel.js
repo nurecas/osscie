@@ -4,15 +4,17 @@ import { h } from './dom.js';
 import { row, segmented, toggle, select, stepper, slider, numberField, button, section } from './controls.js';
 import { VDIV_STEPS, TDIV_STEPS, formatSI } from '../engine/units.js';
 import { MATH } from '../engine/core.js';
-import { PALETTE_KEYS, PALETTE_NAMES, palette } from '../render/palettes.js';
-import { MEAS_KEYS, WAVES, BAUDS } from '../app/schema.js';
+import { PALETTE_KEYS, PALETTE_NAMES, palette, paletteFor } from '../render/palettes.js';
+import { confirmHighVoltage } from './safety.js';
+import { MEAS_KEYS, WAVES, BAUDS, PROBE_FACTORS, HV_PROBE } from '../app/schema.js';
 import { MEAS_INFO } from './measbar.js';
 import { DEMO_PRESETS } from '../sources/demo.js';
 import { GAINS, RATES, CAL_OUT } from '../sources/hantekProtocol.js';
 import { AudioInputSource } from '../sources/audio.js';
 import { toast } from './toast.js';
 
-const PROBES = [{ value: 1, label: '×1' }, { value: 10, label: '×10' }, { value: 100, label: '×100' }];
+const PROBES = PROBE_FACTORS.map((v) => ({ value: v, label: v > HV_PROBE ? `×${v} · high voltage` : `×${v}` }));
+const COLOR_NAMES = ['CH1', 'CH2', 'CH3', 'CH4', 'Math', 'Reference'];
 const BWL = [{ value: 0, label: 'Full' }, { value: 20e3, label: '20 kHz' }, { value: 200e3, label: '200 kHz' }, { value: 2e6, label: '2 MHz' }, { value: 20e6, label: '20 MHz' }];
 const AVG = [1, 2, 4, 8, 16, 32, 64, 128].map((v) => ({ value: v, label: v === 1 ? 'Off' : `${v} sweeps` }));
 const WAVE_LABELS = { sine: 'Sine', square: 'Square', triangle: 'Triangle', saw: 'Sawtooth', pulse: 'Pulse', noise: 'Noise', am: 'AM', fm: 'FM', chirp: 'Chirp', ringing: 'Ringing square', glitch: 'Square with glitch', heart: 'Heartbeat', art: 'Torus knot (XY art)', off: 'Off' };
@@ -181,6 +183,19 @@ export function panel(app) {
   }
 
   // ---------------------------------------------------------------- channels
+  /** Probe attenuation; a high-voltage factor asks for the safety confirmation first. */
+  function probeSelect(p, c) {
+    const el = h('select', { 'aria-label': `CH${c + 1} probe attenuation` }, PROBES.map((o) => h('option', { text: o.label })));
+    const show = (v) => { el.selectedIndex = Math.max(0, PROBES.findIndex((o) => o.value === v)); };
+    el.addEventListener('change', () => {
+      const v = PROBES[el.selectedIndex].value;
+      const apply = () => app.store.set(`${p}.probe`, v);
+      if (v > HV_PROBE) confirmHighVoltage(apply, () => show(app.store.get(`${p}.probe`)));
+      else apply();
+    });
+    return b.own(el, `${p}.probe`, show);
+  }
+
   function channelsBody(n) {
     const cards = [];
     for (let c = 0; c < n; c++) {
@@ -192,7 +207,7 @@ export function panel(app) {
           unit: 'V', label: `CH${c + 1} offset`, format: (v) => formatSI(v, 'V', 3),
           next: (v, dir) => { const vd = app.store.get(`${p}.vdiv`); return Math.round((v + dir * 0.1 * vd) / (vd / 100)) * (vd / 100); },
         })),
-        row('Probe', segmented(b, `${p}.probe`, PROBES, { small: true, label: 'Probe attenuation' })),
+        row('Probe', probeSelect(p, c), 'The probe\'s attenuation, so readings show the real voltage. Above ×10 is for high-voltage probes.'),
         row('Coupling', segmented(b, `${p}.ac`, [{ value: false, label: 'DC' }, { value: true, label: 'AC' }], { small: true }), 'AC removes the steady part of the signal (1.5 Hz high-pass)'),
         row('Bandwidth', select(b, `${p}.bwl`, BWL), 'A low-pass filter that hides noise above the limit'),
         row('Invert', toggle(b, `${p}.invert`, '')));
@@ -243,8 +258,21 @@ export function panel(app) {
       return btn;
     }));
     b.own(sw, 'disp.palette', (v) => [...sw.children].forEach((btn, i) => { btn.classList.toggle('on', PALETTE_KEYS[i] === v); btn.setAttribute('aria-pressed', String(PALETTE_KEYS[i] === v)); }));
+    // custom colours for each trace, over the palette
+    const shown = [...Array.from({ length: n }, (_, i) => i), 4, 5];
+    const picks = h('div.color-picks', { role: 'group', 'aria-label': 'Trace colours' }, shown.map((i) => {
+      const input = h('input', { type: 'color', 'aria-label': `${COLOR_NAMES[i]} colour`, title: `${COLOR_NAMES[i]} colour` });
+      input.addEventListener('input', () => app.store.set(`disp.colors.${i}`, input.value));
+      return h('label.color-pick', { dataset: { i: String(i) } }, input, h('span', { text: COLOR_NAMES[i] }));
+    }));
+    b.own(picks, 'disp', () => {
+      const pal = paletteFor(app.store.get());
+      for (const lab of picks.children) lab.firstChild.value = pal.traces[Number(lab.dataset.i)];
+    });
+    const resetColors = button('Palette colours', 'rotate-ccw', () => app.store.set('disp.colors', ['', '', '', '', '', '']), { variant: 'small ghost' });
     const body = [
       row('Phosphor', sw),
+      row('Colours', h('div.color-row', null, picks, resetColors), 'Your own colour for each trace; the palette sets the rest'),
       row('Persistence', slider(b, 'disp.persist', { min: 0.02, max: 10, log: true, zero: true, format: (v) => (v <= 0 ? 'Off' : formatSI(v, 's', 2)) }), 'How long the afterglow lasts'),
       row('Hold forever', toggle(b, 'disp.infinite', 'Infinite persistence')),
       s.mode === 'yt' ? row('Grading', toggle(b, 'disp.grading', 'Intensity grading'), 'Thousands of sweeps as a heat map: rare paths show cold, common ones hot') : null,

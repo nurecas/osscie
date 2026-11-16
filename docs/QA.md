@@ -69,6 +69,8 @@ Chromium's fake camera and microphone stand in for audio input.
 | Input switching | A cancelled device picker leaves the running input alone; starting several inputs in quick succession leaves only the last one running and closes the others' ports |
 | Keyboard | Space presses a focused button instead of toggling Run; "Level to 50 %" keeps the chosen trigger channel |
 | Undo | Settings applied from a link can be put back from the notice |
+| High voltage | Choosing a probe above ×10 asks for the safety confirmation once (Cancel keeps ×1); the simulated 120 V, 60 Hz outlet reads 120 V RMS and 339 V pk-pk through ×100 |
+| Colours | A custom CH1 colour reaches the stored settings, the interface and the beam; "Palette colours" puts the palette back |
 | Accessibility | Every visible button, field, select, switch and tab has an accessible name, in the main view, all panel sections for several inputs, every dialog tab and the session drawer |
 | Layout | Every top-bar control can be reached and nothing scrolls sideways at widths from 360 to 1360 pixels (phones, iPad portrait, small laptops); rotating a phone moves the mode bar between the top bar and the display; inside another site's frame the app refuses to start |
 | Persistence | Settings survive a reload; the previous session and its recording are listed |

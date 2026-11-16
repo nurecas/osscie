@@ -3,7 +3,7 @@
 // with graticule, vignette, tone mapping and grain.
 
 import * as S from './shaders.js';
-import { palette } from './palettes.js';
+import { palette, withColors } from './palettes.js';
 
 const SLOT_MASKS = [
   [[1, 0, 0, 0], [0, 0, 0, 0]], [[0, 1, 0, 0], [0, 0, 0, 0]], [[0, 0, 1, 0], [0, 0, 0, 0]],
@@ -202,7 +202,7 @@ export class Phosphor {
   setStyle(style) {
     this.styleIn = { ...this.styleIn, ...style };
     const s = this.styleIn;
-    this.pal = palette(s.palette || 'gold');
+    this.pal = withColors(palette(s.palette || 'gold'), s.colors);
     this.exposure = s.intensity ?? 1;
     this.bloom = s.bloom ?? 0.8;
     this.gridStyle = GRID_STYLE[s.grid] ?? 1;

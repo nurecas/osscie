@@ -675,6 +675,52 @@ describe('desktop app', () => {
     assert.deepEqual(s, { p: 'gold', m: 'yt' });
   });
 
+  test('high voltage: a probe above ×10 asks once for safety, then mains reads in volts', async () => {
+    await reset(page);
+    await page.evaluate(() => { window.osscie.sources.connect('demo'); window.osscie.ui.panel.el.classList.remove('collapsed'); });
+    await page.evaluate(() => document.querySelectorAll('aside.panel section.section.closed .section-head').forEach((h) => h.click()));
+    const probe = page.locator('select[aria-label="CH1 probe attenuation"]');
+    await probe.selectOption({ label: '×100 · high voltage' });
+    await page.waitForSelector('dialog.dlg-warn[open]');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    assert.equal(await page.evaluate(() => window.osscie.store.get('ch.0.probe')), 1, 'cancel keeps the probe');
+    assert.equal(await probe.inputValue(), '×1', 'the selector shows ×1 again');
+    await probe.selectOption({ label: '×100 · high voltage' });
+    await page.getByRole('button', { name: 'My probe is isolated and rated for this' }).click();
+    assert.equal(await page.evaluate(() => window.osscie.store.get('ch.0.probe')), 100);
+    await probe.selectOption({ label: '×200 · high voltage' });
+    assert.equal(await page.locator('dialog[open]').count(), 0, 'asked only once');
+    assert.equal(await page.evaluate(() => window.osscie.store.get('ch.0.probe')), 200);
+    // the simulated 120 V outlet reads right through a ×100 probe
+    await page.evaluate(() => window.osscie.applyDemoPreset('mains'));
+    const m = await waitFor(async () => {
+      const x = await meas(page, 0);
+      return { ok: !!x && near(x.rms, 120, 2.5) && near(x.freq, 60, 0.5), rms: x && x.rms, freq: x && x.freq, pp: x && x.pp };
+    }, '120 V RMS at 60 Hz', 20000);
+    assert.ok(near(m.pp, 339.4, 8), `pk-pk ${m.pp}`);
+    assert.equal(await page.evaluate(() => window.osscie.store.get('ch.0.vdiv')), 50);
+    await page.evaluate(() => window.osscie.applyDemoPreset('showcase'));
+    assert.deepEqual(errors, []);
+  });
+
+  test('custom trace colours reach the display, the interface and exports', async () => {
+    await reset(page);
+    await page.evaluate(() => window.osscie.ui.panel.el.classList.remove('collapsed'));
+    await page.evaluate(() => document.querySelectorAll('aside.panel section.section.closed .section-head').forEach((h) => h.click()));
+    await page.locator('input[aria-label="CH1 colour"]').fill('#00ff66');
+    const r = await page.evaluate(() => ({
+      stored: window.osscie.store.get('disp.colors.0'),
+      css: getComputedStyle(document.documentElement).getPropertyValue('--ch1').trim(),
+      beam: window.osscie.scope.ph.pal.traces[0],
+    }));
+    assert.deepEqual(r, { stored: '#00ff66', css: '#00ff66', beam: '#00ff66' });
+    await page.getByRole('button', { name: 'Palette colours' }).click();
+    assert.equal(await page.evaluate(() => window.osscie.store.get('disp.colors.0')), '');
+    assert.notEqual(await page.evaluate(() => window.osscie.scope.ph.pal.traces[0]), '#00ff66');
+    assert.deepEqual(errors, []);
+  });
+
   test('settings survive a reload', async () => {
     await reset(page);
     await page.evaluate(() => window.osscie.store.patch({ disp: { palette: 'amber' }, mode: 'xy' }));
@@ -697,7 +743,7 @@ describe('welcome tour', () => {
       await page.waitForSelector('dialog.dlg-tour[open]', { timeout: 15000 });
       const title = () => page.locator('.tour-title').textContent();
       assert.equal(await title(), 'Welcome to Osscie');
-      assert.ok(await page.getByRole('button', { name: 'Back' }).isDisabled());
+      assert.ok(await page.getByRole('button', { name: 'Back', exact: true }).isDisabled());
       const seen = [await title()];
       for (let k = 0; k < 4; k++) { await page.getByRole('button', { name: 'Next' }).click(); seen.push(await title()); }
       assert.deepEqual(seen, ['Welcome to Osscie', 'Connect something real', 'Read and adjust', 'Look at it another way', 'Keep a record']);

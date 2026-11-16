@@ -79,12 +79,16 @@ export const HANTEK_RATES = [1e5, 2e5, 5e5, 1e6, 2e6, 4e6, 8e6, 12e6, 16e6, 24e6
 export const BAUDS = [9600, 19200, 38400, 57600, 115200, 230400, 250000, 460800, 500000, 921600, 1000000, 2000000];
 export const PALETTES = ['gold', 'phosphor', 'ice', 'amber', 'plasma', 'mono'];
 export const MODES = ['yt', 'xy', 'ring', 'fft', 'waterfall', '3d'];
+/** Probe attenuations: passive probes (×1, ×10, ×100) and high-voltage differential probes (×20 to ×1000). */
+export const PROBE_FACTORS = [1, 10, 20, 50, 100, 200, 500, 1000];
+/** Probe factors above this are for high-voltage probes: choosing one asks for a safety confirmation first. */
+export const HV_PROBE = 10;
 
 const channel = (on, vdiv) => obj({
   on: bool(on),
   vdiv: num(vdiv, 1e-4, 1000),
   offset: num(0, -1e4, 1e4),
-  probe: oneOf(1, [1, 10, 100]),                 // the choices the panel offers, so a preset cannot hide one
+  probe: oneOf(1, PROBE_FACTORS),                // the choices the panel offers, so a preset cannot hide one
   invert: bool(false),
   ac: bool(false),
   bwl: oneOf(0, [0, 20e3, 200e3, 2e6, 20e6]),
@@ -120,6 +124,8 @@ export const SETTINGS = obj({
   acq: obj({ avg: num(1, 1, 256, true) }),
   disp: obj({
     palette: oneOf('gold', PALETTES),
+    // custom trace colours for CH1-CH4, math and the reference; empty keeps the palette's colour
+    colors: arr([0, 1, 2, 3, 4, 5].map(() => str('', 7, /^(#[0-9a-fA-F]{6})?$/))),
     persist: num(0.12, 0, 10), infinite: bool(false), grading: bool(false),
     focus: num(1.2, 0.4, 4), intensity: num(1, 0.1, 4), bloom: num(0.8, 0, 2),
     grid: oneOf('lines', ['lines', 'dots', 'cross', 'off']), interp: oneOf('sinc', ['sinc', 'linear']),

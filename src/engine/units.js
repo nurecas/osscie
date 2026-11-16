@@ -83,7 +83,7 @@ export function steps125(lo, hi) {
   return out;
 }
 
-export const VDIV_STEPS = steps125(1e-3, 50);
+export const VDIV_STEPS = steps125(1e-3, 1000); // up to 1 kV/div for high-voltage probes
 export const TDIV_STEPS = steps125(50e-9, 50);
 
 /**

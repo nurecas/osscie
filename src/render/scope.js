@@ -70,7 +70,7 @@ export class Scope {
     const prevMode = this.settings && this.settings.mode;
     this.settings = s;
     this.ph.setStyle({
-      palette: s.disp.palette, focus: s.disp.focus, intensity: s.disp.intensity, bloom: s.disp.bloom,
+      palette: s.disp.palette, colors: s.disp.colors, focus: s.disp.focus, intensity: s.disp.intensity, bloom: s.disp.bloom,
       grid: s.disp.grid, grain: s.disp.grain, grading: s.disp.grading && s.mode === 'yt',
       motion: s.ui.motion !== 'reduce',
     });

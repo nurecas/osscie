@@ -166,6 +166,7 @@ function inputsTab(app, focus) {
     h('p', null, h('b', { text: 'Linux: ' }), 'give your user access with a udev rule, then reload rules and replug:'),
     pre(udev), pre('sudo udevadm control --reload-rules && sudo udevadm trigger'),
     h('p', null, h('b', { text: 'Ranges: ' }), 'the 6022 measures about ±5 V on its widest range with a ×1 probe (±50 V with ×10). Set the channel\'s probe to match, and use Calibrate zero with the probes grounded for accurate DC levels.'),
+    h('p', null, h('b', { text: 'Mains and above: ' }), 'measure 100 to 240 V and higher only through an isolated high-voltage differential probe rated for it, never with the scope\'s own probe or ground clip. Set the channel\'s probe factor to the differential probe\'s attenuation (×20 to ×1000); volts per division go up to 1 kV.'),
     h('h3#guide-audio', { text: 'Microphone and audio interfaces' }),
     h('ul', null,
       li('Any browser, including Safari on iPhone and iPad. On USB-C phones and tablets a class-compliant audio interface or a headset adapter works.'),
@@ -190,7 +191,8 @@ function safetyTab() {
   return h('div.prose', null,
     p(h('b', { text: 'Keep yourself and your computer safe.' }), ' A scope probe connects your circuit to your computer.'),
     h('ul', null,
-      li('Never measure mains or anything connected to it. USB scopes and audio inputs share ground with the computer; a ground clip on the wrong point can short a circuit through your laptop.'),
+      li(h('b', { text: 'Never connect mains directly' }), ' to a USB scope, an audio input or a board. They share ground with the computer; a ground clip on the wrong point can short a circuit through it, start a fire or give a lethal shock.'),
+      li('To measure mains (100 to 240 V) or more, use an isolated high-voltage differential probe rated for the voltage and its category (CAT II at a socket, CAT III at a distribution board), and set the channel\'s probe factor to its attenuation. If you are not trained to work on mains, do not.'),
       li('Stay inside the input range: about ±5 V for the Hantek 6022 with a ×1 probe, about ±1 V for line inputs, 0 to 3.3 V for most microcontroller pins.'),
       li('For audio inputs and DIY boards, put a resistor divider, clamp diodes and a series resistor in front of the input.'),
       li('Battery-powered laptops are safer than desktops when you are unsure about grounds.')));

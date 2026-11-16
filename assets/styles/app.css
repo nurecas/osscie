@@ -341,6 +341,17 @@ dialog.dlg[open] { display: flex; flex-direction: column; animation: dlg-in 0.28
 .toast .t-msg { line-height: 1.45; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
+/* ---------- trace colours ---------- */
+.color-row { display: grid; gap: 8px; justify-items: start; }
+.color-picks { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.color-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.color-pick input[type=color] { width: 26px; height: 26px; padding: 0; border: 1px solid var(--line-2); border-radius: 8px; background: none; cursor: pointer; }
+.color-pick input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
+.color-pick input[type=color]::-webkit-color-swatch { border: none; border-radius: 5px; }
+.color-pick input[type=color]::-moz-color-swatch { border: none; border-radius: 5px; }
+dialog.dlg-warn { width: min(640px, calc(100vw - 32px)); }
+dialog.dlg-warn .dlg-head .icon { color: var(--warn); }
+
 /* ---------- welcome tour ---------- */
 dialog.dlg-tour { width: min(540px, calc(100vw - 32px)); }
 .tour { display: grid; justify-items: center; align-content: start; text-align: center; gap: 8px; padding: 10px 6px 6px; min-height: 300px; }

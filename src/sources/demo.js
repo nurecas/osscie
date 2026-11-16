@@ -33,6 +33,11 @@ export const DEMO_PRESETS = {
     ch: [{ wave: 'pulse', freq: 5000, amp: 1, duty: 0.2, jitter: 0.02, noise: 0.005 }, { wave: 'triangle', freq: 500, amp: 0.7 }],
     view: { mode: 'yt', time: { tdiv: 5e-5, pos: 0.25 }, trig: { src: 0, level: 0.5 }, ch: [{ vdiv: 0.5, offset: -1.5 }, { vdiv: 0.5, offset: 1.5 }] },
   },
+  mains: {
+    label: 'Mains 120 V (simulated)', note: 'What a 120 V, 60 Hz outlet looks like through a ×100 high-voltage probe',
+    ch: [{ wave: 'sine', freq: 60, amp: 1.6971, noise: 0.003 }, { wave: 'off' }],
+    view: { mode: 'yt', time: { tdiv: 5e-3, pos: 0.5 }, trig: { src: 0, level: 0, edge: 'rise', mode: 'auto' }, ch: [{ vdiv: 50, offset: 0, probe: 100 }, { on: false }] },
+  },
   noisy: {
     label: 'Noisy sensor', note: 'A small sine buried in noise: try averaging',
     ch: [{ wave: 'sine', freq: 440, amp: 0.2, noise: 0.15 }, { wave: 'heart', freq: 1.2, amp: 0.8, noise: 0.01 }],

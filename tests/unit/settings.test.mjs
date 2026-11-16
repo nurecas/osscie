@@ -89,3 +89,18 @@ test('store: patch replaces variable-length lists whole', () => {
   assert.equal(st.get('ch.0.vdiv'), 0.2);
   assert.equal(st.get('ch.1.vdiv'), defaults(SETTINGS).ch[1].vdiv, 'tuples still merge per item');
 });
+
+test('high-voltage probes and custom colours validate', async () => {
+  const { VDIV_STEPS } = await import('../../src/engine/units.js');
+  const { withColors, palette } = await import('../../src/render/palettes.js');
+  const v = validate(SETTINGS, { ch: [{ probe: 1000, vdiv: 1000 }, { probe: 3 }], disp: { colors: ['#00FF00', 'red', '#12345', '', '<b>', '#abcdef'] } });
+  assert.equal(v.ch[0].probe, 1000);
+  assert.equal(v.ch[0].vdiv, 1000);
+  assert.equal(v.ch[1].probe, 1, 'only the listed probe factors');
+  assert.deepEqual(v.disp.colors, ['#00FF00', '', '', '', '', '#abcdef'], 'only #rrggbb colours');
+  assert.equal(VDIV_STEPS.at(-1), 1000);
+  const p = withColors(palette('gold'), v.disp.colors);
+  assert.equal(p.traces[0], '#00ff00');
+  assert.equal(p.traces[1], palette('gold').traces[1], 'empty keeps the palette colour');
+  assert.equal(p.traces[5], '#abcdef');
+});

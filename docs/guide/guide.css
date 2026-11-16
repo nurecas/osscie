@@ -65,7 +65,7 @@ kbd { display: inline-block; padding: 0.3mm 1.6mm; border: 1px solid #d5cec4; bo
 /* ---------- tables, columns, boxes ---------- */
 table { border-collapse: collapse; width: 100%; }
 .grid th { text-align: left; font-size: 7.8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); font-weight: 600; padding: 0 3mm 1.6mm 0; border-bottom: 1px solid var(--ink); }
-.grid td { padding: 2mm 3mm 2mm 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.grid td { padding: 1.6mm 3mm 1.6mm 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .grid td:first-child { font-weight: 650; width: 30%; }
 .grid tbody td:first-child { color: var(--ink); }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }

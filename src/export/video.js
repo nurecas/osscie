@@ -6,7 +6,7 @@ import { Scope } from '../render/scope.js';
 import { toCoreConfig } from '../app/coreconfig.js';
 import { Recorder } from '../session/recorder.js';
 import { drawLabels, fontsReady } from './labels.js';
-import { palette } from '../render/palettes.js';
+import { paletteFor } from '../render/palettes.js';
 import { zip } from './formats.js';
 import * as DB from '../session/db.js';
 
@@ -207,7 +207,7 @@ export async function renderVideo(app, o, onProgress, token) {
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
     const ctx = out.getContext('2d', { willReadFrequently: o.format === 'gif' });
-    const pal = palette(s.disp.palette);
+    const pal = paletteFor(s);
     // labels describe the recording: its input and when it was made
     const first = chunks[0];
     const info = first.src ? { ...first.src } : app.sources.info && { ...app.sources.info };

@@ -17,6 +17,8 @@ const UNITS = { vdiv: 'V', offset: 'V', 'time.tdiv': 's', 'trig.level': 'V', 'tr
 
 function labelOf(path) {
   if (SETTING_NAMES[path]) return SETTING_NAMES[path];
+  const col = path.match(/^disp\.colors\.(\d)$/);
+  if (col) return `${['CH1', 'CH2', 'CH3', 'CH4', 'Math', 'Reference'][Number(col[1])]} colour`;
   const m = path.match(/^ch\.(\d)\.(\w+)$/);
   if (m) return `CH${Number(m[1]) + 1} ${{ vdiv: 'volts/div', offset: 'position', on: 'on', probe: 'probe', invert: 'invert', ac: 'AC coupling', bwl: 'bandwidth' }[m[2]] || m[2]}`;
   if (path.startsWith('sources.')) return path.slice(8).replace(/\./g, ' ');

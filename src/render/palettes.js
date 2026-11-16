@@ -49,5 +49,21 @@ export function palette(key) {
   };
 }
 
+/**
+ * A palette with custom trace colours laid over it (empty or invalid entries keep the palette's own).
+ * @param {ReturnType<typeof palette>} p
+ * @param {string[]} [colors] CH1-CH4, math, reference as #rrggbb
+ */
+export function withColors(p, colors) {
+  if (!colors || !colors.some((c) => /^#[0-9a-f]{6}$/i.test(c || ''))) return p;
+  const traces = p.traces.map((c, i) => (/^#[0-9a-f]{6}$/i.test(colors[i] || '') ? colors[i].toLowerCase() : c));
+  return { ...p, traces, tracesLin: traces.map((h) => lin(hex(h))) };
+}
+
+/** The palette the settings ask for, custom colours included. @param {any} s settings */
+export function paletteFor(s) {
+  return withColors(palette(s.disp.palette), s.disp.colors);
+}
+
 export const PALETTE_KEYS = Object.keys(RAW);
 export const PALETTE_NAMES = Object.fromEntries(Object.entries(RAW).map(([k, v]) => [k, v.name]));

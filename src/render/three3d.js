@@ -1,7 +1,7 @@
 // The 3D view (three.js, loaded on first use): recent sweeps stacked in depth with sparks flowing off the
 // newest wave, spectrum mountains with hidden-line occlusion, or an XY tunnel through time.
 
-import { palette } from './palettes.js';
+import { paletteFor } from './palettes.js';
 
 let THREE = null;
 
@@ -93,14 +93,14 @@ export class Three3D {
   setSettings(s) {
     this.settings = s;
     if (!this.ready) return;
-    const pal = palette(s.disp.palette);
+    const pal = paletteFor(s);
     this.pal = pal;
     const T = this.T;
     this.scene.background = new T.Color(pal.bg);
     this.scene.fog = new T.FogExp2(pal.bg, 0.055);
     this.controls.autoRotate = s.three.spin && s.ui.motion !== 'reduce';
     this.bloom.strength = 0.4 + s.disp.bloom * 0.7;
-    const key = `${s.three.view}:${s.three.depth}:${s.three.particles}:${s.disp.palette}`;
+    const key = `${s.three.view}:${s.three.depth}:${s.three.particles}:${s.disp.palette}:${s.disp.colors.join()}`;
     if (key !== this.view) { this.view = key; this.build(); }
   }
 

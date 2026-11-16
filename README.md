@@ -28,7 +28,7 @@ A six-page guide to share or print: [docs/Osscie-guide.pdf](docs/Osscie-guide.pd
 - **A real instrument:** edge trigger with noise rejection, holdoff and sub-sample positioning; auto, normal and
   single; roll mode; averaging; math channel; reference trace; cursors; twelve automatic readings plus phase.
 - **A beam that glows like a tube:** each segment is a gaussian beam integrated over its path, so brightness
-  follows how long the beam stays. Persistence, bloom and six phosphor palettes.
+  follows how long the beam stays. Persistence, bloom, six phosphor palettes and your own colour for each trace.
 - **Session log:** inputs, every settings change, readings each second, warnings, notes, bookmarks with
   pictures, captures and exports, stored in the browser. Optional raw recording for replay and render-later video.
 - **Exports:** PNG (the settings embedded inside; drop it back onto Osscie to restore them), JPEG, WebP, SVG
@@ -77,7 +77,10 @@ Any microcontroller can stream to Osscie with the [Osscie protocol](docs/PROTOCO
 or Arduino-plotter-style text). Sketches for Arduino Uno, Raspberry Pi Pico and ESP32 Bluetooth are in
 [`firmware/`](firmware/README.md).
 
-**Safety:** never measure mains. USB scopes and audio inputs share ground with your computer.
+**High voltage and safety:** probe factors go from ×1 to ×1000 and volts per division up to 1 kV, so mains (100 to
+240 V) and above read in real volts through an **isolated high-voltage differential probe** rated for the voltage.
+Choosing a factor above ×10 asks for a safety confirmation first. Never connect mains directly to a USB scope, an
+audio input or a board: they share ground with your computer.
 
 ## One file or the full site
 

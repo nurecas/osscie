@@ -2,7 +2,7 @@
 // JPEG or WebP), and SVG vector traces.
 
 import { Scope } from '../render/scope.js';
-import { palette } from '../render/palettes.js';
+import { paletteFor } from '../render/palettes.js';
 import { drawLabels, fontsReady } from './labels.js';
 import { pngAddText } from './formats.js';
 import { presetOf } from './presets.js';
@@ -62,7 +62,7 @@ export async function renderImage(app, o) {
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
-  const pal = palette(s.disp.palette);
+  const pal = paletteFor(s);
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, W, H);
   let grid = { x: 0, y: 0, w: W, h: H }, scale = W / 1200;
@@ -124,7 +124,7 @@ export function renderSvg(app, o) {
   Object.assign(m, { settings: s, cssW: W / k, cssH: H / k, dpr: 1, fs: live.fs, roll: live.roll, ph: { wf: { cols: 1024 } }, grid: null, divs: [10, 8] });
   m.ph.clipRect = null;
   m.layout();
-  const pal = palette(s.disp.palette);
+  const pal = paletteFor(s);
   const g = m.grid;
   const tf = (v) => (v * k).toFixed(2);
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`];

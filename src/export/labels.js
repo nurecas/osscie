@@ -2,7 +2,7 @@
 // readings, source, time and the wordmark.
 
 import { formatSI } from '../engine/units.js';
-import { palette } from '../render/palettes.js';
+import { paletteFor } from '../render/palettes.js';
 import { MATH } from '../engine/core.js';
 import { MEAS_INFO, formatMeas } from '../ui/measbar.js';
 
@@ -42,7 +42,7 @@ function pill(ctx, x, y, text, color, size, align = 'left') {
  */
 export function drawLabels(ctx, W, H, o) {
   const s = o.settings, g = o.grid, k = o.scale;
-  const pal = palette(s.disp.palette);
+  const pal = paletteFor(s);
   const size = Math.max(10, Math.round(12.5 * k));
   const gap = 8 * k;
   ctx.save();

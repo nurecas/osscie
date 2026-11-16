@@ -7,7 +7,7 @@ import { measbar } from './measbar.js';
 import { panel } from './panel.js';
 import { drawer } from './drawer.js';
 import { connectDialog, helpDialog } from './dialogs.js';
-import { palette } from '../render/palettes.js';
+import { paletteFor } from '../render/palettes.js';
 
 export class UI {
   constructor(app) {
@@ -54,7 +54,7 @@ export class UI {
   /** Mirrors the palette into CSS variables. */
   applyTheme() {
     const s = this.app.store.get();
-    const p = palette(s.disp.palette);
+    const p = paletteFor(s);
     const r = document.documentElement.style;
     r.setProperty('--accent', p.accent);
     ['--ch1', '--ch2', '--ch3', '--ch4', '--math', '--ref'].forEach((v, i) => r.setProperty(v, p.traces[i]));
@@ -66,7 +66,7 @@ export class UI {
 
   onSettings(changes) {
     const s = this.app.store.get();
-    if (changes.some((c) => c.path === 'disp.palette' || c.path === 'ui.motion')) this.applyTheme();
+    if (changes.some((c) => c.path === 'disp.palette' || c.path.startsWith('disp.colors') || c.path === 'ui.motion')) this.applyTheme();
     this.top.setMode(s.mode);
     this.top.setRun(s.run, s.trig.mode === 'single' && s.run);
     this.canvas.hidden = s.mode === '3d';
