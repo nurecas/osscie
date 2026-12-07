@@ -87,6 +87,10 @@ to do, including the probe factor for 120 V and 230 V mains (×50 and ×100 on t
 **auto range** (on by default) moves a channel to a wider range as soon as it clips and to a finer one when the
 signal is small; choosing a range yourself turns it off.
 
+**Slow signals:** the USB scope offers 100 S/s to 48 MS/s. Its firmware goes no slower than 100 kS/s, so below that
+Osscie averages runs of its samples: less noise, windows of minutes and fine spectra of slow signals such as mains
+harmonics. Following the timebase picks a slower rate by itself when a long window would not fit in memory.
+
 ## One file or the full site
 
 `osscie.html` is the whole app in one file: scripts, styles, fonts, the signal worker and the USB scope firmware

@@ -31,6 +31,15 @@ export const RATES = [
   { hz: 30e6, reg: 30 }, { hz: 48e6, reg: 48 },
 ];
 
+/**
+ * Rates below the firmware's slowest (its table stops at 100 kS/s): the scope samples at 100 kS/s and each run of
+ * 100 kS/s ÷ rate samples is averaged into one. Less noise and longer windows; nothing above half the rate shows.
+ */
+export const SOFT_RATES = [100, 200, 500, 1e3, 2e3, 5e3, 10e3, 20e3, 50e3];
+
+/** Every rate Osscie offers for the scope, slowest first. */
+export const ALL_RATES = [...SOFT_RATES, ...RATES.map((r) => r.hz)];
+
 /** Gain register values and the full-scale range (volts peak to peak) each gives, per libsigrok. */
 export const GAINS = [
   { reg: 1, range: 10, label: '±5 V' }, { reg: 2, range: 5, label: '±2.5 V' },
@@ -83,10 +92,65 @@ export function transferSize(rateHz) {
   return n;
 }
 
-/** The lowest rate giving at least `samples` samples across a window of `windowSec`. */
-export function autoRate(windowSec, samples = 1000) {
-  const need = samples / Math.max(windowSec, 1e-9);
-  return (RATES.find((r) => r.hz >= need) || RATES[RATES.length - 1]).hz;
+/**
+ * How the scope makes a rate: the firmware rate it runs at, that rate's register value, and how many of its samples
+ * are averaged into one (1 at the firmware's own rates).
+ */
+export function rateSetup(hz) {
+  if (SOFT_RATES.includes(hz)) return { hw: RATES[0].hz, reg: RATES[0].reg, n: Math.round(RATES[0].hz / hz) };
+  return { hw: hz, reg: rateReg(hz), n: 1 };
+}
+
+/**
+ * The rate for a window of `windowSec`: the lowest of the firmware's rates that gives at least `samples` across it,
+ * or, for a window too long to keep at 100 kS/s (memory(rate) samples kept), the fastest averaged rate that fits it.
+ */
+export function autoRate(windowSec, samples = 1000, memory = () => Infinity) {
+  const w = Math.max(windowSec, 1e-9);
+  const need = samples / w;
+  const hz = (RATES.find((r) => r.hz >= need) || RATES[RATES.length - 1]).hz;
+  if (w * hz <= memory(hz)) return hz;
+  for (let i = SOFT_RATES.length - 1; i >= 0; i--) if (w * SOFT_RATES[i] <= memory(SOFT_RATES[i])) return SOFT_RATES[i];
+  return SOFT_RATES[0];
+}
+
+/** Averages each run of n samples per channel into one, across blocks: the rates below 100 kS/s. */
+export class Averager {
+  /** @param {number} n */
+  constructor(n) {
+    this.n = n;
+    this.k = 0;                 // samples summed so far in the current run
+    this.sum = [0, 0];
+    this.clip = [false, false]; // a channel clipped since the last finished sample
+  }
+
+  /**
+   * @param {Float32Array[]} data both channels, of equal length
+   * @param {boolean[]} clip
+   * @returns {{data: Float32Array[], clip: boolean[]} | null} the finished samples, or null while none is finished
+   */
+  push(data, clip) {
+    const n = this.n, len = data[0].length;
+    this.clip = [this.clip[0] || !!clip[0], this.clip[1] || !!clip[1]];
+    const count = Math.floor((this.k + len) / n);
+    const out = [new Float32Array(count), new Float32Array(count)];
+    let k = this.k;
+    for (let c = 0; c < 2; c++) {
+      const d = data[c], o = out[c];
+      let s = this.sum[c], j = 0;
+      k = this.k;
+      for (let i = 0; i < len; i++) {
+        s += d[i];
+        if (++k === n) { o[j++] = s / n; s = 0; k = 0; }
+      }
+      this.sum[c] = s;
+    }
+    this.k = k;
+    if (!count) return null;
+    const done = { data: out, clip: this.clip };
+    this.clip = [false, false];
+    return done;
+  }
 }
 
 /**

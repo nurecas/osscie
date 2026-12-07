@@ -3,6 +3,8 @@
 // coerces types, clamps numbers and falls back to defaults. Objects are built fresh from the schema, so
 // keys such as "__proto__" in untrusted input are never copied.
 
+import { ALL_RATES } from '../sources/hantekProtocol.js';
+
 export const num = (def, min, max, int = false) => ({ t: 'num', def, min, max, int });
 export const bool = (def) => ({ t: 'bool', def });
 export const oneOf = (def, values) => ({ t: 'enum', def, values });
@@ -75,7 +77,7 @@ export function specAt(spec, path) {
 export const WAVES = ['sine', 'square', 'triangle', 'saw', 'pulse', 'noise', 'am', 'fm', 'chirp', 'ringing', 'glitch', 'heart', 'art', 'off'];
 export const DEMO_PRESETS = ['showcase', 'lissajous', 'glitch', 'am', 'pulses', 'noisy', 'art', 'custom'];
 export const MEAS_KEYS = ['vpp', 'vmax', 'vmin', 'mean', 'rms', 'acrms', 'amp', 'freq', 'period', 'duty', 'rise', 'fall'];
-export const HANTEK_RATES = [1e5, 2e5, 5e5, 1e6, 2e6, 4e6, 8e6, 12e6, 16e6, 24e6, 30e6, 48e6];
+export const HANTEK_RATES = ALL_RATES; // 100 S/s to 48 MS/s; below 100 kS/s by averaging
 export const BAUDS = [9600, 19200, 38400, 57600, 115200, 230400, 250000, 460800, 500000, 921600, 1000000, 2000000];
 export const PALETTES = ['gold', 'phosphor', 'ice', 'amber', 'plasma', 'mono'];
 export const MODES = ['yt', 'xy', 'ring', 'fft', 'waterfall', '3d'];

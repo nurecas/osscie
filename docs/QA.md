@@ -20,7 +20,7 @@ GitHub Pages would, and run the real app; nothing is stubbed except the hardware
 |---|---|
 | `engine.test.mjs` | SI formatting, parsing and 1-2-5 steps; the FFT against a direct DFT and the dBV level of a 1 V sine; the ring buffer; the edge trigger (sub-sample crossings, hysteresis, holdoff, gaps); measurements of a sine, a square, edges and phase; Lanczos reconstruction; the acquisition core: stable sweeps centred on the trigger, min/max decimation, roll mode, auto free-run, single capture, XY, ring, spectra, math, averaging, snapshot, auto-set, and no sweeps across gaps |
 | `settings.test.mjs` | Schema defaults; hostile input (prototype-pollution keys, HTML in values, wrong types, out-of-range numbers, unknown keys) coerced, clamped or dropped; dotted paths; the store's set, patch, replace, change lists and diff |
-| `protocols.test.mjs` | CRC-16 check value; Osscie binary frames across arbitrary chunking; corruption, garbage and sequence gaps; plotter text with an estimated rate; Hantek tables, byte decoding with clipping flags, firmware steps and the SHA-256 of the shipped firmware; auto range (widens a clipping channel at once, narrows a small one after 1.5 s one step at a time, stops at the ends, does nothing when off, recovers if a change never arrives) |
+| `protocols.test.mjs` | CRC-16 check value; Osscie binary frames across arbitrary chunking; corruption, garbage and sequence gaps; plotter text with an estimated rate; Hantek tables, byte decoding with clipping flags, firmware steps and the SHA-256 of the shipped firmware; auto range (widens a clipping channel at once, narrows a small one after 1.5 s one step at a time, stops at the ends, does nothing when off, recovers if a change never arrives); rates below 100 kS/s (run at 100 kS/s and average, the averager across block boundaries with clipping carried, and the timebase's rate keeping long windows in memory) |
 | `formats.test.mjs` | CRC-32; PNG text chunks written and read back, and a hostile PNG; ZIP read by Python's zipfile, stored and deflated, with safe names; WAV in float and 16-bit; CSV escaping and formula neutralising; base64url and deflate round trips with the inflate size limit |
 | `site.test.mjs` | `sw.js` matches the shipped files (hashes and cache name); `osscie.html` is what the sources build; every page has a strict CSP with Trusted Types; the single file's policy allows exactly its one inline script and style, by hash |
 
@@ -62,7 +62,7 @@ Chromium's fake camera and microphone stand in for audio input.
 | Video | Records the signal, renders 1 s to WebM, MP4, GIF and PNG frames (headers checked), the MP4 plays for 1 s in the preview, live recording saves a non-empty file, and the recording replays as an input |
 | Inputs | Simulated microphone; an audio file measures 440 Hz and 660 Hz; a CSV file measures 100 Hz and 2 V pk-pk |
 | USB serial | Binary frames give 2 kHz with no CRC errors; text lines are detected and scaled |
-| USB scope | The whole firmware is written with the CPU held in reset, the permission for the firmware-less scope is dropped, the app asks for the second pick, then measures 1 kHz at 4 V pk-pk and 250 Hz; auto range narrows both channels to ±2.5 V, and widens a channel forced onto ±0.5 V until it stops clipping; a range chosen by hand turns auto range off and stays; the clipping notice opens the "What to do" help with the probe table for mains, whose button turns auto range back on; the session log names the range changes and who made them |
+| USB scope | The whole firmware is written with the CPU held in reset, the permission for the firmware-less scope is dropped, the app asks for the second pick, then measures 1 kHz at 4 V pk-pk and 250 Hz; auto range narrows both channels to ±2.5 V, and widens a channel forced onto ±0.5 V until it stops clipping; a range chosen by hand turns auto range off and stays; the clipping notice opens the "What to do" help with the probe table for mains, whose button turns auto range back on; the session log names the range changes and who made them; at 5 kS/s the scope runs at 100 kS/s, the status shows 5 kS/s and the readings match the averaged signal (1 kHz at 1.32 V RMS, the 250 Hz square at 2 V); following a 500 ms/div timebase picks 20 kS/s |
 | Bluetooth | The device name appears literally, samples arrive |
 | Hostile files | A PNG whose settings try `__proto__` and `constructor.prototype` pollution, HTML in values, out-of-range numbers and device settings; a 20,000-deep nested JSON; a 33 MB JSON. Nothing is polluted, every value stays valid, device settings never change, the big file is refused |
 | Hostile links | A deflate bomb (2 MB of JSON in a 3 KB link), garbage, non-JSON, a JSON array, an over-long link and a polluting link: refused or reduced to their valid part, no errors |
@@ -107,15 +107,15 @@ The simulations follow the protocols from their sources, but these were not run 
 ## Results
 
 Last full run on 12 November 2026, after the rename to Osscie. The suites that later changes touch were run again on
-16 November 2026, after auto range and the clipping help. Headless Chromium (Playwright) on Linux with SwiftShader,
-and Node 22:
+16 November 2026, after auto range and the clipping help, and on 7 December 2026, after the slower USB scope rates.
+Headless Chromium (Playwright) on Linux with SwiftShader, and Node 22:
 
 | Suite | Result |
 |---|---|
-| Unit tests (`tests/unit`) | 52 passed (16 November) |
-| Browser tests, multi-file site (`app.test.mjs`) | 31 passed (12 November); on 16 November start-up, the USB scope, accessibility and high voltage passed again |
-| Browser tests, single file over HTTP (`OSSCIE_PAGE=/osscie.html`) | 29 passed before the rename (the site-only checks do not apply); on 16 November start-up, the USB scope, accessibility, high voltage and colours passed |
-| Single file opened from disk (`single.test.mjs`) | 1 passed (16 November) |
+| Unit tests (`tests/unit`) | 54 passed (7 December) |
+| Browser tests, multi-file site (`app.test.mjs`) | 31 passed (12 November); on 16 November start-up, the USB scope, accessibility and high voltage passed again, and on 7 December the USB scope with the slower rates |
+| Browser tests, single file over HTTP (`OSSCIE_PAGE=/osscie.html`) | 29 passed before the rename (the site-only checks do not apply); on 16 November start-up, the USB scope, accessibility, high voltage and colours passed, and on 7 December start-up, the USB scope and accessibility |
+| Single file opened from disk (`single.test.mjs`) | 1 passed (7 December) |
 | Screenshots (`screens.test.mjs`) | 2 passed, 16 pictures in `docs/screenshots/` (12 November) |
 | ESLint | clean |
 | `sw.js` and `osscie.html` against the sources | current |

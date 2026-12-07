@@ -3,6 +3,7 @@
 import * as H from './hantekProtocol.js';
 import { StreamParser } from './serialProtocol.js';
 import { firmwareBytes } from '../app/assets.js';
+import { memoryFor } from '../engine/core.js';
 
 const KNOWN_SERIAL = {
   0x2e8a: 'Raspberry Pi Pico', 0x2341: 'Arduino', 0x2a03: 'Arduino', 0x303a: 'Espressif ESP32', 0x1a86: 'CH340 USB serial',
@@ -238,7 +239,8 @@ export class HantekSource {
 
   rate() {
     const s = this.getSettings();
-    return s.auto ? H.autoRate(this.getWindow ? this.getWindow() : 0.01) : s.rate;
+    // following the timebase, a long window gets a slower (averaged) rate so that all of it fits in memory
+    return s.auto ? H.autoRate(this.getWindow ? this.getWindow() : 0.01, 1000, (r) => 0.9 * memoryFor(r)) : s.rate;
   }
 
   async ctrl(request, value) {
@@ -249,10 +251,12 @@ export class HantekSource {
   async applySettings() {
     const s = this.getSettings();
     this.curRate = this.rate();
+    this.setup = H.rateSetup(this.curRate); // below 100 kS/s: the scope runs at 100 kS/s and Osscie averages
+    this.avg = this.setup.n > 1 ? new H.Averager(this.setup.n) : null;
     this.curGain = [s.gain[0], s.gain[1]];
     this.rangeWait = -Infinity; // auto range watches afresh from each (re)start
     this.rangeStat = null;
-    await this.ctrl(H.REQ.RATE, H.rateReg(this.curRate));
+    await this.ctrl(H.REQ.RATE, this.setup.reg);
     await this.ctrl(H.REQ.VDIV_CH1, s.gain[0]);
     await this.ctrl(H.REQ.VDIV_CH2, s.gain[1]);
     if (this.profile.coupling) await this.ctrl(H.REQ.COUPLING, ((s.coupling[1] === 'dc' ? 1 : 0) << 4) | (s.coupling[0] === 'dc' ? 1 : 0));
@@ -276,8 +280,8 @@ export class HantekSource {
         await this.applySettings();
         await this.ctrl(H.REQ.START, 1);
         await this.device.transferIn(H.EP_IN, 1024); // the first packet carries a glitch: drop it
-        const size = H.transferSize(this.curRate);
-        const highRate = this.curRate >= 16e6;
+        const size = H.transferSize(this.setup.hw);
+        const highRate = this.setup.hw >= 16e6;
         const inflight = [this.device.transferIn(H.EP_IN, size), this.device.transferIn(H.EP_IN, size)];
         while (this.running && !this.restart) {
           const r = await inflight.shift();
@@ -287,8 +291,9 @@ export class HantekSource {
           const bytes = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
           const zero = this.zero[this.curGain[0]] ? [this.zero[this.curGain[0]][0], this.zero[this.curGain[1]][1]] : [0, 0];
           const { data, clip, peak } = H.decode(bytes, this.curGain, zero);
-          this.onBlock({ fs: this.curRate, data, clip, gap: highRate });
-          this.autoRange(peak, clip);
+          const out = this.avg ? this.avg.push(data, clip) : { data, clip };
+          if (out) this.onBlock({ fs: this.curRate, data: out.data, clip: out.clip, gap: highRate });
+          this.autoRange(peak, clip); // on the scope's own samples: clipping shows there, not in the averages
           failures = 0;
         }
         await Promise.allSettled(inflight);

@@ -5,7 +5,7 @@
 // name. Every file is therefore checked against the SHA-256 recorded here before it is served from the
 // cache; anything that does not match comes from the network instead.
 
-const CACHE = 'osscie-4364940fbeaa';
+const CACHE = 'osscie-67d6353229ea';
 const FILES = {
   "index.html": "eef712651409383cb91bc4a768118765db3f7da77962936be7554a1164f6754f",
   "manifest.webmanifest": "7bbf388829e99d0b21f59a073472731c37f8bd6f220a1123454a4e0fd2707275",
@@ -26,11 +26,11 @@ const FILES = {
   "src/app/assets.js": "c32baa9de44c5e406eaf35c6e5668351b2650382aef40b9200527bef055f5451",
   "src/app/capabilities.js": "0da4a69a97e723575a06bd12472948b66dff579c8f9fd90dbb02833fe6fa3a33",
   "src/app/coreconfig.js": "073d8f6206e462ae45d2b7d5fcfdf00dcbb20f35147ac2b5c36ca7a784b0dad4",
-  "src/app/schema.js": "c8a3dec1d59ef8cefc521720d3a721bbca14d2d22d27967740a42d1cf575854c",
+  "src/app/schema.js": "4caf885d176933dd05ccc9c8040a531684e9f8582b7c0df5676222094ecde6ba",
   "src/app/sources.js": "20fafa7b3d69b67039acf277102aab247af73bb075c0ca9f94d46457644f5e39",
   "src/app/store.js": "f08bb4142f3c89f3ac0f1a8c1ce2e4afa223d7b761197643a9a2794920343b79",
   "src/app/trust.js": "3dab3ee85d38190e1d6a81b440860c2f7a328f4c0a17f997f78b78aee7073a53",
-  "src/engine/core.js": "c7a90e380ab09163f9bdcad59fcada175ab7fa010c64395a5b0fdc0f847f606a",
+  "src/engine/core.js": "c0bdfa803973a2d6591512fe25f1da3f3dc6b218f61a6d4dfa9b19458601db0f",
   "src/engine/dsp.worker.js": "1f86a41256c10ef3d80488e4e3b1ba877b1b49c57b121ea69efca3ae0009c4fd",
   "src/engine/engine.js": "b1d45179d123582a85b7d043585ef9d50e46b6c376144f406453f7d51cb9eecb",
   "src/engine/fft.js": "823b91f8c8d4e4db660ab2ed643be25e54105ed68ace5ac9cd4a72874e54b04b",
@@ -57,19 +57,19 @@ const FILES = {
   "src/sources/audio.js": "b13b5dcc55ae853785c5f052844777e0c0ce70d697fd63070cd2bdc4c23bd137",
   "src/sources/capture.worklet.js": "836d5237881b3d42c4228852d3171945ba62912d0ff85dd6901c120cb1fffa9f",
   "src/sources/demo.js": "3c63d0aa5ea0a5d6e22b10c6d1782ba0064e483a38bcb5a737256f045f7553b0",
-  "src/sources/devices.js": "9d0246f095a456bc4e561b846fb54d817c878f90b922f138e4db4d50a75510e4",
-  "src/sources/hantekProtocol.js": "2a90e3d6b1d68a53dc88b5e63c245dc055b37bb90735365f5b9cc220409e5a15",
+  "src/sources/devices.js": "f5bcc7922da535bbb215e77dc858bad4137c8bd92e9b7c61fb7a2a70a43a06c4",
+  "src/sources/hantekProtocol.js": "6bf749149a1db94fe0b6b94963e43658c06cb2dfcf14916a24068657c471eb44",
   "src/sources/replay.js": "b5c65e45eed62172b1037c2fa66c760d96261b2389875ef614458ea2ff95b28c",
   "src/sources/serialProtocol.js": "1fd7370de023a9ea38ce7bb9ccbf147951c8fae656e6c8bfc28d733663e7666f",
   "src/ui/controls.js": "4578e76151f175f06d6f2e01dfc04663c78d510c3e437a9661b83b5fa6228617",
-  "src/ui/dialogs.js": "5793d2359d6bcaf6e1694c756055614837ef66e2d61c98f882b5fb9c752e1d8e",
+  "src/ui/dialogs.js": "b927a9194a01c57f365c7af9097357232877a2c62f0eb8cc80657648ffd4df26",
   "src/ui/dom.js": "5a26664741c042c988dfae2c0fcbdf5e04c2b960e2d9409aab3ddf7d98791fe3",
   "src/ui/drawer.js": "fdb81a9b4c4a075486932731687e3a0abba068022e412051047f51ea15714a53",
   "src/ui/icons.js": "7bd8edf3517fad57b1386004e092044c9bb0bf73c469e64309c2d09250e6ac66",
   "src/ui/keys.js": "5cae6dc02e694792d5ed8bb63dd85eb2505fe18dcfa8a39dcc5629ef4948a041",
   "src/ui/measbar.js": "b7f77b1f8afc83e6732de6cb77d0beca47211536c925094d60f13add4f1eec40",
   "src/ui/overlay.js": "73f730f050e5b00f649e79f1cb227a2856316a4515e7b05ae176d10b8b722388",
-  "src/ui/panel.js": "21a0c1d43a9122c251048ab516f8aa05c8998098d376303ce1e4135be6d4262e",
+  "src/ui/panel.js": "ba55168c00c6dfd76cc6f469d8929a1ec5ab57f0c62c0ee9281210e257c829d5",
   "src/ui/safety.js": "376248b31db70c7586692c1281d6b15836665f1c7fac2e7372d17c4942251df4",
   "src/ui/toast.js": "9db008cb15e6e43d0080da36186bd20db4a7b8116c7735eec571a1428830f670",
   "src/ui/topbar.js": "cc2d5e16cf8261c59480c13421e26e45a1bbd0c518898cb7c6ca9d0cdeb8a940",

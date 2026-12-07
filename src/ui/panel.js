@@ -9,7 +9,7 @@ import { confirmHighVoltage } from './safety.js';
 import { MEAS_KEYS, WAVES, BAUDS, PROBE_FACTORS, HV_PROBE } from '../app/schema.js';
 import { MEAS_INFO } from './measbar.js';
 import { DEMO_PRESETS } from '../sources/demo.js';
-import { GAINS, RATES, CAL_OUT } from '../sources/hantekProtocol.js';
+import { GAINS, ALL_RATES, SOFT_RATES, CAL_OUT } from '../sources/hantekProtocol.js';
 import { AudioInputSource } from '../sources/audio.js';
 import { toast } from './toast.js';
 
@@ -133,7 +133,7 @@ export function panel(app) {
 
   function usbControls() {
     const prof = app.sources.current && app.sources.current.profile;
-    const rateSel = select(b, 'sources.hantek.rate', RATES.map((r) => ({ value: r.hz, label: formatSI(r.hz, 'S/s') })));
+    const rateSel = select(b, 'sources.hantek.rate', ALL_RATES.map((hz) => ({ value: hz, label: formatSI(hz, 'S/s') + (SOFT_RATES.includes(hz) ? ' · averaged' : '') })));
     b.own(rateSel, 'sources.hantek.auto', (v) => { rateSel.disabled = v; });
     const cal = button('Calibrate zero', 'target', async () => {
       if (!confirm('Connect both probes to ground (or short them), then press OK. This measures the zero level at every range.')) return;
@@ -144,7 +144,7 @@ export function panel(app) {
       } catch (err) { toast(String(err.message || err), { kind: 'err' }); }
     }, { variant: 'small' });
     return [
-      row('Sample rate', toggle(b, 'sources.hantek.auto', 'Follow the timebase')),
+      row('Sample rate', toggle(b, 'sources.hantek.auto', 'Follow the timebase'), 'Or choose one: 100 S/s to 48 MS/s. Below 100 kS/s the scope still samples at 100 kS/s and Osscie averages, for less noise, long windows and fine spectra; nothing faster than half the rate shows.'),
       row('', rateSel),
       row('Auto range', toggle(b, 'sources.hantek.autoRange', 'Widen when it clips'), 'Like a meter: a wider range as soon as a channel clips, a finer one when the signal is small'),
       row('CH1 range', select(b, 'sources.hantek.gain.0', GAINS.map((g) => ({ value: g.reg, label: g.label })))),

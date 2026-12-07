@@ -39,6 +39,11 @@ function pow2Between(v, lo, hi) {
   return p;
 }
 
+/** Samples kept per channel at a sample rate: about 4 s, at least 65,536 and at most 16 M (a power of two). */
+export function memoryFor(fs) {
+  return pow2Between(fs * 4, 1 << 16, 1 << 24);
+}
+
 function pow2Floor(v) {
   let p = 1;
   while (p * 2 <= v) p *= 2;
@@ -59,7 +64,7 @@ export class Core {
   setFormat(fs, nIn) {
     if (!(fs > 0) || !Number.isFinite(fs)) throw new Error(`bad sample rate ${fs}`);
     const n = Math.max(1, Math.min(MAX_IN, nIn | 0));
-    const cap = pow2Between(fs * 4, 1 << 16, 1 << 24);
+    const cap = memoryFor(fs);
     // allocate first: if memory runs out, the engine keeps its previous format
     const rings = [];
     for (let c = 0; c < NCH; c++) rings[c] = c < n || c === MATH ? new Ring(cap) : null;

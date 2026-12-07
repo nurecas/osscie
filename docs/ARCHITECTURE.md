@@ -36,7 +36,7 @@ the scope restarts as `1d50:608e`, and the user selects it a second time (browse
 device the user picked). The protocol is taken from sigrok's firmware and driver source:
 
 - vendor requests: `0xE0`/`0xE1` gain per channel (1, 2, 5, 10 = ±5 V, ±2.5 V, ±1 V, ±0.5 V),
-  `0xE2` sample rate (100 kS/s to 48 MS/s), `0xE3` start, `0xE5` AC/DC coupling (DDS120 only),
+  `0xE2` sample rate (100 kS/s to 48 MS/s; Osscie makes 100 S/s to 50 kS/s by averaging runs of 100 kS/s samples), `0xE3` start, `0xE5` AC/DC coupling (DDS120 only),
   `0xE6` calibration-output frequency; any request stops sampling.
 - data: bulk endpoint `0x86`, interleaved bytes CH1, CH2; volts = byte × range/255 − range/2.
 - Windows needs the WinUSB driver (Zadig), once for each USB ID. macOS needs nothing. Linux needs a udev rule.

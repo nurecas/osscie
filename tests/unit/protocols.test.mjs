@@ -90,6 +90,43 @@ test('hantek: decode bytes to volts and flag clipping', () => {
   assert.deepEqual(H.decode(Uint8Array.of(100, 128, 30, 128), [1, 1]).peak.map((v) => Math.round(v * 1000)), [3824, 20]);
 });
 
+test('hantek: rates below 100 kS/s run the scope at 100 kS/s and average; following the timebase keeps long windows in memory', async () => {
+  const { memoryFor } = await import('../../src/engine/core.js');
+  assert.deepEqual(H.rateSetup(1e3), { hw: 1e5, reg: 10, n: 100 });
+  assert.deepEqual(H.rateSetup(50e3), { hw: 1e5, reg: 10, n: 2 });
+  assert.deepEqual(H.rateSetup(100), { hw: 1e5, reg: 10, n: 1000 });
+  assert.deepEqual(H.rateSetup(1e6), { hw: 1e6, reg: 1, n: 1 });
+  assert.throws(() => H.rateSetup(3e3));
+  assert.deepEqual(H.ALL_RATES.slice(0, 10), [100, 200, 500, 1e3, 2e3, 5e3, 10e3, 20e3, 50e3, 100e3]);
+  const mem = (r) => 0.9 * memoryFor(r);
+  assert.equal(H.autoRate(1e-3, 1000, mem), 1e6, 'short windows as before');
+  assert.equal(H.autoRate(2, 1000, mem), 1e5, '200 ms/div still fits at 100 kS/s');
+  assert.equal(H.autoRate(5, 1000, mem), 20e3, '500 ms/div: 20 kS/s');
+  assert.equal(H.autoRate(10, 1000, mem), 5e3, '1 s/div: 5 kS/s');
+  assert.equal(H.autoRate(500, 1000, mem), 100, '50 s/div: 100 S/s');
+  for (const w of [3, 5, 10, 20, 50, 100, 200, 500]) {
+    const r = H.autoRate(w, 1000, mem);
+    assert.ok(w * r <= mem(r) && w * r >= 1000, `a ${w} s window fits at ${r} S/s with enough samples`);
+  }
+  assert.equal(H.autoRate(10), 100e3, 'without a memory limit, the firmware\'s slowest rate');
+});
+
+test('hantek: the averager makes one sample of each run of n across blocks, and carries clipping to the next sample', () => {
+  const avg = new H.Averager(4);
+  const blk = (vals) => [Float32Array.from(vals), Float32Array.from(vals.map((v) => v * 10))];
+  assert.equal(avg.push(blk([1, 2, 3]), [false, true]), null, 'no whole run yet');
+  const a = avg.push(blk([4, 5, 6, 7, 8, 9]), [false, false]);
+  assert.deepEqual([...a.data[0]], [2.5, 6.5], 'runs 1-4 and 5-8; 9 waits');
+  assert.deepEqual([...a.data[1]], [25, 65]);
+  assert.deepEqual(a.clip, [false, true], 'the clipped first block marks the next finished samples');
+  const b = avg.push(blk([10, 11, 12, 13, 14, 15, 16]), [true, false]);
+  assert.deepEqual([...b.data[0]], [10.5, 14.5], 'run 9-12 spans the blocks');
+  assert.deepEqual(b.clip, [true, false]);
+  const c = avg.push(blk([1, 1, 1, 1]), [false, false]);
+  assert.deepEqual([...c.data[0]], [1]);
+  assert.deepEqual(c.clip, [false, false], 'clipping is not carried past the samples it touched');
+});
+
 test('hantek: firmware steps and shipped firmware hashes', async () => {
   for (const [name, hash] of Object.entries(H.FIRMWARE_SHA256)) {
     const fw = new Uint8Array(readFileSync(new URL(`../../assets/firmware/${name}`, import.meta.url)));

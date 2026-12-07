@@ -34,7 +34,7 @@
             M.usb.resets.push(bytes[0]);
             if (bytes[0] === 0 && kind === 'cold') setTimeout(() => { M.usb.state = 'running'; }, 200);
           } else M.usb.fwBytes += bytes.length;
-        } else if (setup.request === 0xe2) this.rate = RATE_OF[bytes[0]];
+        } else if (setup.request === 0xe2) { this.rate = RATE_OF[bytes[0]]; M.usb.rate = this.rate; }
         else if (setup.request === 0xe0) this.gains[0] = bytes[0];
         else if (setup.request === 0xe1) this.gains[1] = bytes[0];
         else if (setup.request === 0xe3 && bytes[0] === 1) M.usb.starts++;

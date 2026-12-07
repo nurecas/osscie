@@ -508,6 +508,26 @@ describe('desktop app', () => {
       return { ok: list.some((e) => /Scope range \(CH1, CH2\) ±[\d.]+ V, ±[\d.]+ V → ±[\d.]+ V, ±[\d.]+ V/.test(e.msg) && /auto range/.test(e.by)), list };
     }, 'the session log names the range changes and who made them', 10000);
     assert.ok(log.ok);
+    // slower than the firmware's 100 kS/s: the scope keeps sampling at 100 kS/s and Osscie averages runs of samples
+    const tdiv0 = await page.evaluate(() => window.osscie.store.get('time.tdiv'));
+    await page.evaluate(() => { const st = window.osscie.store; st.set('sources.hantek.auto', false); st.set('sources.hantek.rate', 5000); st.set('time.tdiv', 0.01); });
+    await waitFor(async () => {
+      const x = await page.evaluate(() => ({ fs: window.osscie.sources.current.curRate, n: window.osscie.sources.current.setup.n, hw: window.__mock.usb.rate, status: document.querySelector('.ov-status').textContent }));
+      return { ok: x.fs === 5000 && x.n === 20 && x.hw === 1e5 && /5 kS\/s/.test(x.status), ...x };
+    }, '5 kS/s from the scope at 100 kS/s');
+    // the 1 kHz sine averaged over 200 µs keeps 93.6 % of its amplitude (1.323 V RMS); the 250 Hz square keeps its 2 V
+    const slow = await waitFor(async () => {
+      const a = await meas(page, 0), q = await meas(page, 1);
+      return { ok: !!a && !!q && near(a.freq, 1000, 10) && near(a.rms, 1.323, 0.06) && near(q.freq, 250, 4) && near(q.pp, 2, 0.12), a: a && [a.freq, a.rms], q: q && [q.freq, q.pp] };
+    }, 'readings at 5 kS/s', 25000);
+    assert.ok(slow.ok);
+    // following the timebase: at 500 ms/div the 5 s window does not fit in memory at 100 kS/s, so it takes 20 kS/s
+    await page.evaluate(() => { const st = window.osscie.store; st.set('sources.hantek.auto', true); st.set('time.tdiv', 0.5); });
+    await waitFor(async () => {
+      const x = await page.evaluate(() => ({ fs: window.osscie.sources.current.curRate, hw: window.__mock.usb.rate }));
+      return { ok: x.fs === 20e3 && x.hw === 1e5, ...x };
+    }, 'auto rate of 20 kS/s at 500 ms/div');
+    await page.evaluate((t) => window.osscie.store.set('time.tdiv', t), tdiv0);
     assert.equal(await page.evaluate(() => window.__xss), undefined, 'device strings never parsed as HTML');
     await page.evaluate(() => window.osscie.sources.disconnect());
     assert.deepEqual(errors, []);
